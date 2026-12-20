@@ -2712,7 +2712,7 @@ function svgToPngBlob(svg, w, h){
 async function saveBlobFile(blob, filename){
   // В Telegram Mini App обычное скачивание из WebView может блокироваться — предлагаем «Поделиться/Сохранить»
   try{
-    if(TG && TG.platform && TG.platform !== 'unknown' && navigator.canShare && typeof File !== 'undefined'){
+    if(IN_TG && navigator.canShare && typeof File !== 'undefined'){
       const file = new File([blob], filename, { type: blob.type || 'image/png' });
       if(navigator.canShare({ files: [file] })){
         await navigator.share({ files: [file], title: filename });
@@ -3796,6 +3796,7 @@ $('#settingsBtn').onclick = ()=>openSettings();
 $('#topLogo').innerHTML = logoMark();
 // ======================= TELEGRAM MINI APP =======================
 const TG = (()=>{ try{ return (window.Telegram && window.Telegram.WebApp) || null; }catch(e){ return null; } })();
+const IN_TG = !!(TG && TG.initData && (TG.platform && TG.platform !== 'unknown' || TG.initData.length > 0));
 function tgSetColors(bg){
   try{
     if(!TG) return;
@@ -3804,7 +3805,7 @@ function tgSetColors(bg){
   }catch(e){}
 }
 function initTelegram(){
-  if(!TG) return;
+  if(!IN_TG) return;
   try{
     if(TG.ready) TG.ready();
     if(TG.expand) TG.expand();
