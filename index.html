@@ -950,6 +950,34 @@
   #pubText{width:100%;padding:12px 14px;border-radius:14px;border:1.5px solid var(--lp-line);background:var(--lp-bg);color:var(--lp-ink);outline:none;font-size:14.5px;line-height:1.5;resize:vertical;min-height:110px}
   #pubText:focus{border-color:var(--lp-accent)}
   @media (max-width:760px){ .ds-pub-head .btn{width:100%} }
+
+  /* ===================== АККАУНТ И ИСТОРИЯ ===================== */
+  .acc-btn{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 13px 0 6px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:13.5px;font-weight:650;color:var(--ink);transition:.18s;white-space:nowrap}
+  .acc-btn:hover{border-color:var(--acc);transform:translateY(-1px)}
+  .acc-btn .acc-ava{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-size:13px;font-weight:700;overflow:hidden;flex:none}
+  .acc-btn .acc-ava img{width:100%;height:100%;object-fit:cover;display:block}
+  .acc-btn .acc-name{max-width:110px;overflow:hidden;text-overflow:ellipsis}
+  .acc-head{display:flex;gap:14px;align-items:center;margin:12px 0 14px}
+  .acc-big{width:58px;height:58px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-weight:700;font-size:22px;flex:none}
+  .acc-big img{width:100%;height:100%;object-fit:cover;display:block}
+  .acc-head b{display:block;font-size:17px;line-height:1.2}
+  .acc-head span{display:block;font-size:13.5px;color:var(--muted)}
+  .acc-head small{display:block;margin-top:4px;font-size:12.5px;color:var(--muted)}
+  .acc-badge{display:inline-block;font-size:12px;font-weight:700;color:#1EA65A;background:rgba(30,166,90,.12);border-radius:99px;padding:4px 11px;margin-bottom:12px}
+  .acc-actions{display:flex;gap:8px;flex-wrap:wrap}
+  .tg-login-box{margin:14px 0 6px;min-height:44px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+  .modal-card.hist-card{max-width:640px}
+  .hist-list{display:flex;flex-direction:column;gap:9px;margin:14px 0 4px;max-height:58vh;overflow:auto;padding-right:2px}
+  .hist-item{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:16px;padding:11px 12px;background:#fff}
+  .hist-sw{flex:none;width:36px;height:36px;border-radius:12px}
+  .hist-main{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
+  .hist-main b{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hist-title{font-size:13px;color:var(--ink);opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hist-main small{font-size:11.5px;color:var(--muted);margin-top:2px}
+  .hist-btns{display:flex;gap:6px;flex:none}
+  .btn-sm{padding:8px 12px;font-size:12.5px;border-radius:10px}
+  .hist-btns .btn-line.arm{background:#FDE7E4;border-color:#E8552A;color:#B3341A}
+  @media(max-width:520px){ .hist-item{align-items:flex-start;flex-wrap:wrap} .hist-btns{width:100%;justify-content:flex-end} .acc-btn .acc-name{max-width:76px} }
 </style>
 </head>
 <body>
@@ -959,6 +987,7 @@
       <div class="logo"><span class="mark" id="topLogo"></span><span class="brandtxt"><span class="bt">SMM</span><span class="bn">Пилот</span></span></div>
       <div class="top-right">
         <span class="step-chip" id="topStep"></span>
+        <button class="acc-btn" id="accBtn" type="button" aria-label="Аккаунт и история генераций"></button>
       </div>
     </div>
   </header>
@@ -2300,6 +2329,7 @@ async function finish(){
   enterLandingMode(true);
   renderLanding();
   document.body.classList.toggle('in-landing', true);
+  saveGenerationToHistory();
 }
 
 // ======================= ЛЕНДИНГ =======================
@@ -3806,6 +3836,202 @@ function openSettings(section, hint){
   if(section==='api'){ setTimeout(()=>{ const f = m.querySelector('#setTgToken'); if(f) f.focus(); }, 80); }
 }
 
+// ======================= АККАУНТ TELEGRAM И ИСТОРИЯ ГЕНЕРАЦИЙ =======================
+const BOT_USERNAME_DEFAULT = 'Zxcmimimi_bot';
+const SESSION_KEY = 'smm_session_v1';
+let auth = store.json(SESSION_KEY, null);
+if(auth && !auth.token) auth = null;
+function saveAuthSession(){ store.set(SESSION_KEY, JSON.stringify(auth)); }
+
+const apiBase = ()=> aiProxy() || '';
+async function apiFetch(path, opts={}){
+  const base = apiBase(); if(!base) throw new Error('Сервер не настроен');
+  const headers = Object.assign({ 'Content-Type':'application/json' }, opts.headers || {});
+  if(auth && auth.token) headers.Authorization = 'Bearer ' + auth.token;
+  let r;
+  try{ r = await fetch(base + path, { method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined }); }
+  catch(e){ const err = new Error('Сервер недоступен — проверьте интернет'); err.offline = true; throw err; }
+  let j = null; try{ j = await r.json(); }catch(e){}
+  if(!j) j = { error: 'bad_response', message: 'Некорректный ответ сервера (' + r.status + ')' };
+  if(!r.ok || j.ok === false){ const err = new Error(j.message || j.error || ('HTTP ' + r.status)); err.status = r.status; err.code = j.error; throw err; }
+  return j;
+}
+function authErrorMessage(e){
+  if(!e) return 'Неизвестная ошибка';
+  if(e.code === 'history_not_configured') return 'История ещё не включена: администратору нужно привязать KV namespace HISTORY к воркеру и передеплоить его.';
+  if(e.code === 'auth_not_configured') return 'Вход ещё не настроен: администратору нужно добавить секреты TELEGRAM_BOT_TOKEN и SESSION_SECRET в воркер.';
+  if(e.code === 'unauthorized' || e.status === 401) return 'Сессия истекла — войдите через Telegram заново.';
+  if(e.code === 'forbidden' || e.status === 403) return 'Недостаточно прав: ваш Telegram ID не указан в ADMIN_IDS воркера.';
+  if(e.offline) return e.message;
+  return e.message || 'Ошибка';
+}
+
+function renderAccBtn(){
+  const btn = $('#accBtn'); if(!btn) return;
+  if(auth && auth.user){
+    const u = auth.user;
+    const initial = String(u.first_name || u.username || 'U').trim().charAt(0).toUpperCase();
+    btn.innerHTML = `<span class="acc-ava">${u.photo_url ? `<img src="${esc(u.photo_url)}" alt="" referrerpolicy="no-referrer">` : esc(initial)}</span><span class="acc-name">${esc(u.first_name || u.username || 'Профиль')}</span>`;
+    btn.title = 'Аккаунт и история генераций';
+  } else {
+    btn.innerHTML = `<span class="acc-ava" style="background:var(--soft);color:var(--muted)">${ic('send', 14)}</span><span class="acc-name">Войти</span>`;
+    btn.title = 'Войти через Telegram и хранить историю генераций';
+  }
+}
+
+async function refreshAuth(){
+  try{
+    if(IN_TG && TG && TG.initData){
+      // Внутри Telegram Mini App — автоматический вход по подписанному initData
+      try{
+        const r = await fetch(apiBase() + '/api/auth/webapp', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ initData: TG.initData }) });
+        const j = await r.json().catch(()=>null);
+        if(r.ok && j && j.token){ auth = { token: j.token, user: j.user, isAdmin: !!j.isAdmin }; saveAuthSession(); console.log('[auth] вошли как', j.user.first_name, j.user.id, j.isAdmin ? '(админ)' : ''); }
+        else console.warn('[auth] webapp auth:', j && (j.message || j.error));
+      }catch(e){ console.warn('[auth] webapp fetch:', e); }
+    } else if(auth && auth.token){
+      try{
+        const me = await apiFetch('/api/me');
+        auth.user = Object.assign({}, auth.user, me.user); auth.isAdmin = !!me.isAdmin; saveAuthSession();
+      }catch(e){ if(e.status === 401){ auth = null; saveAuthSession(); } }
+    }
+  }catch(e){ console.warn(e); }
+  renderAccBtn();
+}
+
+function openAccount(){
+  openModalShell(`<div class="modal-bg" id="modalBg" data-mc></div><div class="modal-card"><h3>Аккаунт</h3><div id="accBody"><p class="hint">Загрузка…</p></div><div class="modal-actions"><button class="btn btn-line" data-mc>Закрыть</button></div></div>`);
+  renderAccBody();
+}
+function renderAccBody(){
+  const box = $('#accBody'); if(!box) return;
+  if(auth && auth.user){
+    const u = auth.user; const initial = String(u.first_name || u.username || 'U').trim().charAt(0).toUpperCase();
+    const fullName = [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username || 'Пользователь';
+    box.innerHTML = `
+      <div class="acc-head"><span class="acc-big">${u.photo_url ? `<img src="${esc(u.photo_url)}" alt="" referrerpolicy="no-referrer">` : esc(initial)}</span>
+        <div><b>${esc(fullName)}</b>${u.username ? `<span>@${esc(u.username)}</span>` : ''}<small>Telegram ID: <b style="display:inline;font-size:12.5px">${esc(u.id)}</b> <button class="ds-copy" id="copyId" type="button">Скопировать</button></small></div></div>
+      ${auth.isAdmin ? '<div class="acc-badge">Администратор — видит все генерации</div>' : ''}
+      <div class="acc-actions"><button class="btn btn-acc" id="accMy" type="button">Мои генерации</button>${auth.isAdmin ? '<button class="btn btn-line" id="accAll" type="button">Все генерации</button>' : ''}<button class="btn btn-line" id="accLogout" type="button">Выйти</button></div>
+      <p class="hint" style="margin-top:12px">Каждая новая генерация сохраняется в истории автоматически. Чтобы видеть все генерации пользователей, добавьте свой Telegram ID в переменную ADMIN_IDS воркера.</p>`;
+    box.querySelector('#copyId').onclick = async ()=>{ try{ await navigator.clipboard.writeText(String(u.id)); showDsToast('ID скопирован'); }catch(e){} };
+    box.querySelector('#accMy').onclick = ()=>openHistory('my');
+    const allBtn = box.querySelector('#accAll'); if(allBtn) allBtn.onclick = ()=>openHistory('all');
+    box.querySelector('#accLogout').onclick = ()=>{ auth = null; saveAuthSession(); renderAccBtn(); closeModal(); showDsToast('Вы вышли из аккаунта'); };
+    return;
+  }
+  box.innerHTML = `<p>Войдите через Telegram, чтобы сохранять свои генерации и видеть, что и когда вы создавали. Без входа приложение тоже работает — но история не сохраняется.</p><div id="tgLoginBox" class="tg-login-box"></div>`;
+  if(IN_TG){ box.querySelector('#tgLoginBox').innerHTML = '<button class="btn btn-acc" id="tgRetry" type="button">Войти через Telegram</button>'; box.querySelector('#tgRetry').onclick = async ()=>{ await refreshAuth(); renderAccBody(); }; return; }
+  loadTgLoginWidget();
+}
+async function loadTgLoginWidget(){
+  const box = $('#tgLoginBox'); if(!box) return;
+  if(!apiBase() || location.protocol !== 'https:'){ box.innerHTML = '<div class="ds-row err"><span class="ds-ico">✕</span><span>Вход через Telegram работает на сайте по HTTPS.</span></div>'; return; }
+  let health = null;
+  try{ health = await fetch(apiBase() + '/api/health').then(r=>r.json()); }catch(e){}
+  if(!health || health.ok !== true || !('authConfigured' in health)){
+    box.innerHTML = '<div class="ds-row err"><span class="ds-ico">✕</span><span>Сервер авторизации ещё не обновлён. Нужно загрузить новый код воркера, добавить секреты TELEGRAM_BOT_TOKEN, SESSION_SECRET и привязку HISTORY.</span></div>'; return;
+  }
+  if(!health.authConfigured){ box.innerHTML = '<div class="ds-row err"><span class="ds-ico">✕</span><span>На сервере не заданы секреты TELEGRAM_BOT_TOKEN и SESSION_SECRET.</span></div>'; return; }
+  const bot = health.botUsername || BOT_USERNAME_DEFAULT;
+  box.innerHTML = '';
+  const holder = document.createElement('div'); box.appendChild(holder);
+  const sc = document.createElement('script'); sc.async = true; sc.src = 'https://telegram.org/js/telegram-widget.js?22';
+  sc.setAttribute('data-telegram-login', bot); sc.setAttribute('data-size', 'large'); sc.setAttribute('data-radius', '14');
+  sc.setAttribute('data-userpic', 'true'); sc.setAttribute('data-request-access', 'write'); sc.setAttribute('data-onauth', 'onTelegramAuth(user)');
+  holder.appendChild(sc);
+  const hint = document.createElement('p'); hint.className = 'hint';
+  hint.textContent = 'Если кнопка входа не появилась — в @BotFather выполните /setdomain, выберите бота и укажите iql001.github.io.';
+  box.appendChild(hint);
+}
+window.onTelegramAuth = async (user)=>{
+  const box = $('#tgLoginBox');
+  try{
+    const r = await fetch(apiBase() + '/api/auth/telegram', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ data: user }) });
+    const j = await r.json().catch(()=>null);
+    if(r.ok && j && j.token){
+      auth = { token: j.token, user: j.user, isAdmin: !!j.isAdmin }; saveAuthSession(); renderAccBtn(); renderAccBody();
+      showDsToast('Вы вошли как ' + (j.user.first_name || j.user.username));
+    } else {
+      if(box) box.innerHTML = `<div class="ds-row err"><span class="ds-ico">✕</span><span>${esc((j && (j.message || j.error)) || 'Не удалось войти через Telegram')}</span></div>`;
+    }
+  }catch(e){ if(box) box.innerHTML = `<div class="ds-row err"><span class="ds-ico">✕</span><span>${esc(authErrorMessage(e))}</span></div>`; }
+};
+
+async function saveGenerationToHistory(){
+  if(!auth || !auth.token || !apiBase()) return;
+  try{
+    const media = STATE.artOnly ? [] : (STATE.media || []).map(m=>({ source:m.source, title:m.title||'', creator:m.creator||'', license:m.license||'', license_url:m.license_url||'', attribution:m.attribution||'', page_url:m.page_url||'', image_url:m.image_url||'', display:m.display||'', pw:m.pw||0, ph:m.ph||0 }));
+    const entry = { answers: STATE.ans || {}, brief: STATE.brief, media, artOnly: !!STATE.artOnly, design: STATE.design || {}, pubText: STATE.pubText || {} };
+    const j = await apiFetch('/api/history', { method:'POST', body:{ entry } });
+    console.log('[history] сохранено', j.key);
+  }catch(e){ console.warn('История не сохранена:', e.message); }
+}
+
+function openHistory(mode){
+  const title = mode === 'all' ? 'Все генерации' : 'Мои генерации';
+  openModalShell(`<div class="modal-bg" id="modalBg" data-mc></div><div class="modal-card hist-card"><h3>${title}</h3><p id="histHint">${mode === 'all' ? 'Кто, что и когда сгенерировал. Нажмите «Открыть», чтобы посмотреть лендинг.' : 'Ваши сохранённые лендинги. Нажмите «Открыть», чтобы вернуться к любому из них.'}</p><div id="histBody"><p class="hint">Загружаю…</p></div><div class="modal-actions"><button class="btn btn-line" data-mc>Закрыть</button></div></div>`);
+  loadHistoryList(mode);
+}
+async function loadHistoryList(mode){
+  const box = $('#histBody'); if(!box) return;
+  try{
+    const j = await apiFetch(mode === 'all' ? '/api/history/all' : '/api/history');
+    const items = j.items || [];
+    if(!items.length){
+      box.innerHTML = `<div class="ds-row"><span class="ds-ico">…</span><span>${mode === 'all' ? 'Пока никто ничего не сгенерировал. ' : 'Вы ещё не создавали лендинги. Пройдите опрос — генерация сохранится здесь автоматически. '}${mode === 'all' && auth && !auth.isAdmin ? '' : ''}</span></div>`;
+      return;
+    }
+    const palOf = id => PALETTES.find(p=>p.id===id) || null;
+    box.innerHTML = `<div class="hist-list">${items.map(it=>{
+      const p = palOf(it.palette);
+      const d = new Date(it.ts || 0);
+      const ds = d.toLocaleDateString('ru-RU', { day:'2-digit', month:'short' }) + ', ' + d.toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' });
+      const who = mode === 'all' ? ` · ${esc(it.name || 'Без имени')}${it.username ? ' @' + esc(it.username) : ''} (ID ${esc(it.uid)})` : '';
+      return `<div class="hist-item">
+        <span class="hist-sw" style="background:${p ? p.sw : 'linear-gradient(135deg,#999,#555)'}" title="${esc(p ? p.name : '')}"></span>
+        <div class="hist-main"><b>${esc(it.project || 'Без названия')}</b><span class="hist-title">${esc(it.title || '')}</span><small>${esc(ds)} · ${esc(p ? p.name : (it.palette || ''))}${who}</small></div>
+        <div class="hist-btns"><button class="btn btn-acc btn-sm" type="button" data-open="${esc(it.key)}">Открыть</button><button class="btn btn-line btn-sm" type="button" data-del="${esc(it.key)}">✕</button></div>
+      </div>`;
+    }).join('')}</div>`;
+    box.querySelectorAll('[data-open]').forEach(b=>b.onclick = ()=>openHistoryItem(b.dataset.open));
+    box.querySelectorAll('[data-del]').forEach(b=>b.onclick = async ()=>{
+      if(!b.classList.contains('arm')){ b.classList.add('arm'); b.textContent = 'Удалить?'; setTimeout(()=>{ if(b.isConnected){ b.classList.remove('arm'); b.textContent = '✕'; } }, 2600); return; }
+      b.disabled = true;
+      try{ await apiFetch('/api/history/item?key=' + encodeURIComponent(b.dataset.del), { method:'DELETE' }); showDsToast('Удалено из истории'); loadHistoryList(mode); }
+      catch(e){ b.disabled = false; showDsToast('Не удалось удалить: ' + authErrorMessage(e)); }
+    });
+  }catch(e){
+    box.innerHTML = `<div class="ds-row err"><span class="ds-ico">✕</span><span>${esc(authErrorMessage(e))}</span></div>`;
+  }
+}
+async function openHistoryItem(key){
+  const box = $('#histBody'); if(box) box.innerHTML = '<p class="hint">Открываю лендинг…</p>';
+  try{
+    const j = await apiFetch('/api/history/item?key=' + encodeURIComponent(key));
+    const item = j.item;
+    if(!item || !item.brief) throw new Error('Запись повреждена');
+    STATE.ans = item.answers || {};
+    STATE.brief = item.brief;
+    STATE.palette = item.brief.palette || 'paper';
+    STATE.design = item.design || {};
+    STATE.pubText = item.pubText || {};
+    STATE.hidden = new Set(); STATE.heroKey = null; STATE.editing = false; STATE.view = 'landing';
+    STATE.artOnly = !!item.artOnly;
+    if(STATE.artOnly){ STATE.media = artMedia(STATE.brief); STATE.artPalette = STATE.palette; }
+    else { STATE.media = Array.isArray(item.media) ? item.media.filter(m=>m && m.display) : []; }
+    if(!STATE.artOnly && STATE.media.length < 4){ STATE.artOnly = true; STATE.media = artMedia(STATE.brief); STATE.artPalette = STATE.palette; }
+    mediaCache = null;
+    closeModal();
+    enterLandingMode(true);
+    renderLanding();
+    showDsToast('Открыта генерация: ' + (item.brief.name || ''));
+  }catch(e){ if(box) box.innerHTML = `<div class="ds-row err"><span class="ds-ico">✕</span><span>${esc(authErrorMessage(e))}</span></div>`; }
+}
+
+$('#accBtn').onclick = openAccount;
+renderAccBtn();
+
 // ======================= ЗАПУСК =======================
 // Шестерёнки в шапке нет: настройки API открываются из блока «Оформление аккаунта» при первом действии без ключей
 $('#topLogo').innerHTML = logoMark();
@@ -3833,6 +4059,7 @@ function initTelegram(){
 initTelegram();
 
 renderIntro();
+refreshAuth();
 </script>
 </body>
 </html>

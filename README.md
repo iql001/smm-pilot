@@ -47,6 +47,24 @@ window.SMM_CONFIG = {
 вписать `deepseekKey` или `deepseekBase` в `SMM_CONFIG`. В текстах лендинга сервис и ИИ
 не упоминаются.
 
+## Вход через Telegram и история генераций
+
+- **Кнопка «Войти»** в шапке открывает окно аккаунта. На сайте (HTTPS) используется официальный Telegram Login Widget для бота `@Zxcmimimi_bot` (домен `iql001.github.io` должен быть привязан к боту в @BotFather командой `/setdomain`). Внутри Telegram Mini App вход происходит автоматически по подписанному `initData` (`Telegram.WebApp.initData`).
+- Подпись проверяет Cloudflare Worker: для виджета — `HMAC_SHA256(SHA256(bot_token), data_check_string)`, для Mini App — `HMAC_SHA256(HMAC_SHA256("WebAppData", bot_token), data_check_string)`. После проверки воркер выдаёт подписанный HMAC токен сессии (30 дней), который хранится в `localStorage` браузера.
+- **История.** После каждой генерации приложение отправляет снимок (ответы брифа, тексты лендинга, палитру, фото, оформление) в `POST /api/history`; воркер хранит его в KV namespace `HISTORY` (ключ `g:<telegram_id>:<id>`, в metadata — кто, что, когда и какая палитра). В окне аккаунта есть **«Мои генерации»**: можно посмотреть список, открыть любой прошлый лендинг без повторной генерации или удалить запись.
+- **«Все генерации» (кто что сгенерировал)** видит администратор, чей числовой Telegram ID указан в переменной воркера `ADMIN_IDS` (через запятую). В списке — имя, @username, ID, проект, заголовок, палитра и время; любую работу можно открыть.
+- Пока воркер не обновлён и секреты/KV не добавлены, окно аккаунта честно пишет, что авторизация или история ещё не настроены; генерация при этом работает.
+
+### Что добавить в Cloudflare Worker
+
+В `cloudflare-worker/worker.js` уже всё это есть. В настройках воркера:
+
+- секреты (Secret): `TELEGRAM_BOT_TOKEN` — токен бота от @BotFather, `SESSION_SECRET` — любая длинная случайная строка;
+- переменные (Text): `ADMIN_IDS` — ваш числовой Telegram ID (можно несколько через запятую); необязательно `BOT_USERNAME` (по умолчанию `Zxcmimimi_bot`), `ALLOWED_ORIGINS` (по умолчанию `https://iql001.github.io`);
+- привязка (Bindings → KV namespace): переменная `HISTORY` → созданный namespace (например, `smm-history`).
+
+После изменений — **Deploy**. API воркера: `GET /api/health`, `POST /api/auth/telegram`, `POST /api/auth/webapp`, `GET /api/me`, `POST|GET /api/history`, `GET /api/history/all`, `GET|DELETE /api/history/item?key=...`.
+
 ## Прокси DeepSeek на Cloudflare Workers (чтобы ключ был на сервере)
 
 В папке [`cloudflare-worker/`](./cloudflare-worker/) лежит готовый воркер `worker.js` и
@@ -304,7 +322,7 @@ VK API и Instagram Graph API. На реальных аккаунтах API не
 
 ## Файлы
 
-- `index.html` — приложение целиком (один файл, без сборки, шрифты и графика внутри).
+- `index.html` — приложение целиком (один файл, без сборки, шрифты и графика внутри; вход через Telegram и история встроены).
 - `preview/` — скриншоты: `intro.png`, `quiz.png`, `desktop-hero.png`, `desktop-about.png`,
   `desktop-gallery.png`, `telegram-design.png`, `telegram-channel.png`, `instagram.png`,
   `editor.png`, `mobile-hero.png`.

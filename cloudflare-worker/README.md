@@ -9,20 +9,28 @@
 - Аккаунт Cloudflare (бесплатного плана достаточно: 100 000 запросов в день).
 - Ключ DeepSeek (`sk-…`).
 
-## Шаги в панели Cloudflare (без компьютера, с телефона)
+## Что умеет воркер
 
-1. Откройте **Workers & Pages → Create → Create Worker**.
-2. Имя, например `smm-pilot-ai`. Нажмите **Deploy** (создастся заготовка).
-3. Нажмите **Edit code** (или «Редактировать код»), удалите весь шаблон, вставьте
-   содержимое файла [`worker.js`](./worker.js) и нажмите **Deploy**.
-4. Откройте **Settings → Variables and Secrets → Add**:
-   - Type: **Secret**, Variable name: `DEEPSEEK_API_KEY`, Value: ваш ключ DeepSeek. Save.
-   - Необязательно: Type **Text**, имя `ALLOWED_ORIGINS`, значение
-     `https://iql001.github.io` (по умолчанию этот адрес уже разрешён).
-5. Нажмите **Deploy** ещё раз (чтобы настройки применились).
-6. Скопируйте адрес воркера вверху страницы — он выглядит так:
-   `https://smm-pilot-ai.<ваш-поддомен>.workers.dev`.
-   Если открыть его в браузере, он ответит `{"ok":true,"service":"smm-pilot-deepseek-proxy",...}`.
+- `POST /chat/completions` (или `/`) — прокси к DeepSeek API (ключ `DEEPSEEK_API_KEY`).
+- `POST /api/auth/telegram` — проверка подписи Telegram Login Widget (`TELEGRAM_BOT_TOKEN`).
+- `POST /api/auth/webapp` — проверка `initData` Telegram Mini App.
+- `GET /api/me` — профиль по токену сессии (`SESSION_SECRET`).
+- `POST /api/history`, `GET /api/history`, `GET /api/history/all`, `GET|DELETE /api/history/item?key=…`
+  — история генераций в KV namespace `HISTORY`; `…/all` доступно только ID из `ADMIN_IDS`.
+
+## Настройка в панели Cloudflare (с телефона)
+
+1. Откройте свой воркер `smm-pilot-ai` → **Edit code** → удалите старый код, вставьте
+   содержимое [`worker.js`](./worker.js) → **Deploy**.
+2. **Settings → Variables and Secrets → Add**:
+   - `DEEPSEEK_API_KEY` — Secret, ключ DeepSeek (уже есть);
+   - `TELEGRAM_BOT_TOKEN` — Secret, токен бота от @BotFather (для @Zxcmimimi_bot — нажмите Copy в BotFather);
+   - `SESSION_SECRET` — Secret, любая длинная случайная строка (30+ символов);
+   - `ADMIN_IDS` — Text, ваш числовой Telegram ID (несколько — через запятую). Его видно в приложении после входа: «Аккаунт → Telegram ID → Скопировать».
+3. **Settings → Bindings → Add binding → KV namespace**: создайте namespace (например, `smm-history`) в разделе Storage & Databases → KV, затем выберите его и укажите имя переменной `HISTORY`. **Deploy**.
+4. В Telegram откройте @BotFather → `/setdomain` → выберите бота → отправьте `iql001.github.io` (нужно для кнопки «Войти через Telegram» на сайте).
+5. Проверка: откройте `https://smm-pilot-ai.<ваш-поддомен>.workers.dev/api/health` — должно быть
+   `{"ok":true,"authConfigured":true,"historyConfigured":true,...}`.
 
 ## Подключение к приложению
 
