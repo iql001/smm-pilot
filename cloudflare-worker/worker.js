@@ -31,6 +31,8 @@ const MAX_BODY = 4 * 1024 * 1024;
 const MAX_TOKENS = 24000;
 const SESSION_TTL = 60 * 24 * 3600;     // 30 дней
 const AUTH_MAX_AGE = 7 * 24 * 3600;     // 7 дней для данных входа
+const START_BALANCE = 125;              // алмазов при первом входе
+const GENERATION_COST = 50;             // стоимость одной генерации
 
 const enc = new TextEncoder();
 
@@ -136,6 +138,18 @@ function isAdminUid(uid, env) {
   const ids = String(env.ADMIN_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
   return ids.includes(String(uid));
 }
+async function getBalance(env, uid) {
+  if (!env.HISTORY) return null;
+  try {
+    const rec = await env.HISTORY.get('bal:' + uid, 'json');
+    if (rec && typeof rec.balance === 'number') return rec.balance;
+  } catch (e) {}
+  return START_BALANCE;
+}
+async function setBalance(env, uid, balance) {
+  await env.HISTORY.put('bal:' + uid, JSON.stringify({ balance, updated: Date.now() }));
+  return balance;
+}
 async function makeSessionAndRespond(tgUser, env, cors) {
   const uid = Number(tgUser.id); if (!uid) return jsonResponse({ error: 'bad_user' }, 400, cors);
   const user = {
@@ -144,7 +158,8 @@ async function makeSessionAndRespond(tgUser, env, cors) {
   };
   const now = Math.floor(Date.now() / 1000);
   const token = await signSession({ uid: user.id, fn: user.first_name, un: user.username, exp: now + SESSION_TTL }, env.SESSION_SECRET);
-  return jsonResponse({ ok: true, token, user, isAdmin: isAdminUid(user.id, env), botUsername: env.BOT_USERNAME || 'Zxcmimimi_bot' }, 200, cors);
+  const balance = await getBalance(env, user.id);
+  return jsonResponse({ ok: true, token, user, isAdmin: isAdminUid(user.id, env), balance, startBalance: START_BALANCE, generationCost: GENERATION_COST, botUsername: env.BOT_USERNAME || 'Zxcmimimi_bot' }, 200, cors);
 }
 
 // ---------- DeepSeek proxy ----------
@@ -265,7 +280,31 @@ async function handleApi(request, env, ctx, cors, url) {
   const user = { id: sess.uid, first_name: sess.fn || '', username: sess.un || '' };
 
   if (path === '/api/me' && method === 'GET') {
-    return jsonResponse({ ok: true, user, isAdmin: admin }, 200, cors);
+    const balance = await getBalance(env, user.id);
+    return jsonResponse({ ok: true, user, isAdmin: admin, balance, startBalance: START_BALANCE, generationCost: GENERATION_COST }, 200, cors);
+  }
+
+  if (path === '/api/credits/generate' && method === 'POST') {
+    if (!kv) return jsonResponse({ error: 'history_not_configured', message: 'В воркере не привязан KV namespace HISTORY' }, 503, cors);
+    const cur = await getBalance(env, sess.uid);
+    if (cur < GENERATION_COST) {
+      return jsonResponse({ error: 'insufficient_credits', message: 'Недостаточно алмазов для генерации', balance: cur, cost: GENERATION_COST }, 402, cors);
+    }
+    const next = await setBalance(env, sess.uid, cur - GENERATION_COST);
+    return jsonResponse({ ok: true, balance: next, spent: GENERATION_COST }, 200, cors);
+  }
+
+  if (path === '/api/credits/grant' && method === 'POST') {
+    if (!admin) return jsonResponse({ error: 'forbidden', message: 'Начислять алмазы может только администратор' }, 403, cors);
+    if (!kv) return jsonResponse({ error: 'history_not_configured', message: 'В воркере не привязан KV namespace HISTORY' }, 503, cors);
+    const body = await readJson(request);
+    const targetUid = Number(body && body.uid ? body.uid : sess.uid);
+    const amount = parseInt(body && body.amount, 10);
+    if (!targetUid || !Number.isFinite(amount) || amount === 0 || Math.abs(amount) > 10000) return jsonResponse({ error: 'bad_amount' }, 400, cors);
+    const cur = await getBalance(env, targetUid);
+    const next = Math.max(0, cur + amount);
+    await setBalance(env, targetUid, next);
+    return jsonResponse({ ok: true, uid: targetUid, balance: next }, 200, cors);
   }
 
   if (path === '/api/publish' && method === 'POST') {

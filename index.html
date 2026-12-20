@@ -1007,6 +1007,33 @@
     .pub-fab{right:8px;padding:10px 8px 8px;font-size:10px;border-radius:16px;gap:3px}
     .pub-fab .pub-fab-ic{font-size:17px}
   }
+
+  /* ===================== АЛМАЗЫ И АККАУНТ В РАБОЧЕЙ ОБЛАСТИ ===================== */
+  .bal-chip{display:inline-flex;align-items:center;gap:5px;height:38px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);font:700 13.5px/1 var(--sans);color:var(--ink);white-space:nowrap;transition:.18s}
+  .bal-chip:hover{border-color:var(--acc);transform:translateY(-1px)}
+  .bal-chip[hidden]{display:none}
+  .bal-chip b{font-weight:800}
+  .acc-bal{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--soft);border-radius:14px;padding:10px 14px;margin:0 0 12px;font-size:14px;font-weight:650;color:var(--ink)}
+  .acc-bal span{font-size:18px;line-height:1}
+  .acc-bal b{font-size:19px;font-weight:800}
+  .acc-bal small{font-weight:500;color:var(--muted);font-size:12.5px;margin-left:auto}
+  .ws-acc{display:flex;align-items:center;gap:9px;width:100%;padding:8px 10px;border-radius:14px;border:1px solid var(--lp-line);background:transparent;color:var(--lp-ink);text-align:left;margin-bottom:8px;cursor:pointer;transition:.18s}
+  .ws-acc:hover{border-color:var(--lp-accent)}
+  .ws-acc .wa{width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;overflow:hidden;background:linear-gradient(135deg,var(--lp-accent),var(--lp-accent2));color:var(--lp-onacc);font-weight:700;font-size:13px}
+  .ws-acc .wa img{width:100%;height:100%;object-fit:cover}
+  .ws-acc .wt{min-width:0;display:flex;flex-direction:column;line-height:1.25}
+  .ws-acc .wt b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ws-acc .wt small{font-size:11.5px;color:var(--lp-muted);font-weight:600}
+  .ws-acc-m{display:none}
+  .ws-item .wi img{width:100%;height:100%;object-fit:cover;border-radius:8px}
+  @media (max-width:920px){
+    .ws-acc-m{display:flex}
+    .ws-acc{display:none}
+    .ws-side{gap:1px;padding-left:4px;padding-right:4px}
+    .ws-item{font-size:9.5px;padding:5px 1px}
+    .ws-item .wi{width:24px;height:24px}
+  }
+  @media (max-width:420px){ .acc-btn .acc-name{display:none} .acc-btn{padding:0 6px;width:38px;justify-content:center} .bal-chip{padding:0 10px} }
 </style>
 </head>
 <body>
@@ -1016,6 +1043,7 @@
       <div class="logo"><span class="mark" id="topLogo"></span><span class="brandtxt"><span class="bt">SMM</span><span class="bn">Пилот</span></span></div>
       <div class="top-right">
         <span class="step-chip" id="topStep"></span>
+        <button class="bal-chip" id="balChip" type="button" hidden title="Алмазы · одна генерация — 50">💎 <b>0</b></button>
         <button class="acc-btn" id="accBtn" type="button" aria-label="Аккаунт и история генераций"></button>
       </div>
     </div>
@@ -1235,7 +1263,7 @@ function renderIntro(){
         <p class="lead">Ответьте на несколько вопросов о себе или бизнесе. Дальше — дело техники: соберём стратегию, подберём фотографии и сверстаем пробный лендинг, который не стыдно показать.</p>
         <div class="intro-cta">
           <button class="btn btn-acc btn-lg" id="startBtn">Начать <span>→</span></button>
-          <span class="intro-note">Без регистрации и оплаты</span>
+          <span class="intro-note">Вход через Telegram · 125 алмазов на старте</span>
         </div>
         <div class="plats-row"><span>Telegram</span><span>Instagram</span><span>TikTok</span><span>ВКонтакте</span></div>
       </div>
@@ -1251,7 +1279,13 @@ function renderIntro(){
         <div class="float-card fc2"><b>🖼 Фотографии</b><span>подобраны по теме</span></div>
       </div>
     </div>`;
-  $('#startBtn').onclick = ()=>{ STATE.ans={}; STATE.idx=0; STATE.media=[]; STATE.brief=null; STATE.hidden=new Set(); STATE.heroKey=null; STATE.editing=false; STATE.artOnly=false; mediaCache=null; startQuiz(); };
+  $('#startBtn').onclick = async ()=>{
+    const begin = ()=>{ STATE.ans={}; STATE.idx=0; STATE.media=[]; STATE.brief=null; STATE.hidden=new Set(); STATE.heroKey=null; STATE.editing=false; STATE.artOnly=false; mediaCache=null; startQuiz(); };
+    if(!auth || !auth.token){ await refreshAuth(); }
+    if(!auth || !auth.token){ STATE.afterLogin = begin; openAccount(); return; }
+    if(typeof auth.balance === 'number' && auth.balance < 50){ openInsuffModal(auth.balance, 50); return; }
+    begin();
+  };
 }
 
 // ======================= ОПРОС =======================
@@ -2328,7 +2362,17 @@ function setStep(i, sub){
   if(sub){ const subEl=$('#loadSub'); if(subEl) subEl.textContent = sub; }
 }
 
-async function finish(){
+async function finish(alreadyPaid=false){
+  if(!auth || !auth.token){
+    STATE.afterLogin = ()=>finish(false);
+    renderIntro(); showScreen('intro'); window.scrollTo(0,0);
+    openAccount();
+    return;
+  }
+  if(!alreadyPaid){
+    const paid = await chargeGeneration();
+    if(!paid){ renderIntro(); showScreen('intro'); window.scrollTo(0,0); return; }
+  }
   showScreen('loading');
   renderLoading();
   setStep(0, 'Изучаем ваши ответы и придумываем концепцию…');
@@ -2531,7 +2575,9 @@ function sideHtml(){
     <div class="ws-brand"><span class="lp-mark">${logoMark()}</span><span>${esc(b.name)}</span></div>
     <div class="ws-label">Страницы проекта</div>
     ${WS_TABS.map(t=>`<button class="ws-item${STATE.view===t.id?' on':''}" data-view="${t.id}" type="button"><span class="wi">${t.ico}</span><span class="wt">${esc(t.label)}<small>${esc(t.sub)}</small></span></button>`).join('')}
+    <button class="ws-item ws-acc-m" id="wsAccM" type="button"></button>
     <div class="ws-foot">
+      <button class="ws-acc" id="wsAccBtn" type="button"></button>
       <button class="btn btn-acc" id="wsRegen" type="button">✦ Сгенерировать заново</button>
       <button class="btn btn-line" id="wsEdit" type="button">${STATE.editing?'Закрыть редактор':'✎ Редактировать'}</button>
       <button class="btn btn-line" id="wsRestart" type="button">Пройти заново</button>
@@ -2547,6 +2593,9 @@ function bindSide(){
   if(rs) rs.onclick = restartFlow;
   const rg = lp.querySelector('#wsRegen');
   if(rg) rg.onclick = regenerate;
+  const wa = lp.querySelector('#wsAccBtn'); if(wa) wa.onclick = openAccount;
+  const wam = lp.querySelector('#wsAccM'); if(wam) wam.onclick = openAccount;
+  updateSideAccountUI();
   const svR = lp.querySelector('#svRegen'); if(svR) svR.onclick = regenerate;
   const svE = lp.querySelector('#svEdit'); if(svE) svE.onclick = ()=>{ STATE.view='landing'; STATE.editing=true; renderLanding(); $('#landing').scrollTop=0; };
 }
@@ -2555,9 +2604,13 @@ function bindSide(){
 let regenBusy = false;
 async function regenerate(){
   if(regenBusy) return; regenBusy = true;
-  STATE.editing = false; STATE.view = 'landing'; STATE.hidden = new Set(); STATE.heroKey = null; STATE.artOnly = false; STATE.artPalette = null; mediaCache = null; STATE.design = {}; STATE.pubText = {};
-  enterLandingMode(false);
-  try{ await finish(); } finally { regenBusy = false; }
+  try{
+    if(!auth || !auth.token){ STATE.afterLogin = ()=>regenerate(); openAccount(); return; }
+    const ok = await chargeGeneration(); if(!ok) return; // недостаточно алмазов — остаёмся на месте
+    STATE.editing = false; STATE.view = 'landing'; STATE.hidden = new Set(); STATE.heroKey = null; STATE.artOnly = false; STATE.artPalette = null; mediaCache = null; STATE.design = {}; STATE.pubText = {};
+    enterLandingMode(false);
+    await finish(true);
+  } finally { regenBusy = false; }
 }
 function switchView(id){
   if(STATE.view===id && !STATE.editing) return;
@@ -3991,7 +4044,7 @@ async function apiFetch(path, opts={}){
   catch(e){ const err = new Error('Сервер недоступен — проверьте интернет'); err.offline = true; throw err; }
   let j = null; try{ j = await r.json(); }catch(e){}
   if(!j) j = { error: 'bad_response', message: 'Некорректный ответ сервера (' + r.status + ')' };
-  if(!r.ok || j.ok === false){ const err = new Error(j.message || j.error || ('HTTP ' + r.status)); err.status = r.status; err.code = j.error; throw err; }
+  if(!r.ok || j.ok === false){ const err = new Error(j.message || j.error || ('HTTP ' + r.status)); err.status = r.status; err.code = j.error; if(typeof j.balance === 'number') err.balance = j.balance; if(typeof j.cost === 'number') err.cost = j.cost; throw err; }
   return j;
 }
 function authErrorMessage(e){
@@ -4005,16 +4058,45 @@ function authErrorMessage(e){
 }
 
 function renderAccBtn(){
-  const btn = $('#accBtn'); if(!btn) return;
-  if(auth && auth.user){
-    const u = auth.user;
-    const initial = String(u.first_name || u.username || 'U').trim().charAt(0).toUpperCase();
-    btn.innerHTML = `<span class="acc-ava">${u.photo_url ? `<img src="${esc(u.photo_url)}" alt="" referrerpolicy="no-referrer">` : esc(initial)}</span><span class="acc-name">${esc(u.first_name || u.username || 'Профиль')}</span>`;
-    btn.title = 'Аккаунт и история генераций';
-  } else {
-    btn.innerHTML = `<span class="acc-ava" style="background:var(--soft);color:var(--muted)">${ic('send', 14)}</span><span class="acc-name">Войти</span>`;
-    btn.title = 'Войти через Telegram и хранить историю генераций';
+  const btn = $('#accBtn'); const chip = $('#balChip');
+  if(chip){
+    if(auth && auth.user && typeof auth.balance === 'number'){ chip.hidden = false; chip.innerHTML = '💎 <b>' + esc(auth.balance) + '</b>'; }
+    else chip.hidden = true;
   }
+  if(btn){
+    if(auth && auth.user){
+      const u = auth.user;
+      const initial = String(u.first_name || u.username || 'U').trim().charAt(0).toUpperCase();
+      btn.innerHTML = `<span class="acc-ava">${u.photo_url ? `<img src="${esc(u.photo_url)}" alt="" referrerpolicy="no-referrer">` : esc(initial)}</span><span class="acc-name">${esc(u.first_name || u.username || 'Профиль')}</span>`;
+      btn.title = 'Аккаунт и история генераций';
+    } else {
+      btn.innerHTML = `<span class="acc-ava" style="background:var(--soft);color:var(--muted)">${ic('send', 14)}</span><span class="acc-name">Войти</span>`;
+      btn.title = 'Войти через Telegram и хранить историю генераций';
+    }
+  }
+  updateSideAccountUI();
+}
+function updateSideAccountUI(){
+  const d = document.querySelector('#wsAccBtn'); const m = document.querySelector('#wsAccM');
+  if(!d && !m) return;
+  if(auth && auth.user){
+    const u = auth.user; const init = String(u.first_name || u.username || 'U').trim().charAt(0).toUpperCase();
+    const bal = (typeof auth.balance === 'number') ? auth.balance : '—';
+    const ava = u.photo_url ? `<img src="${esc(u.photo_url)}" alt="" referrerpolicy="no-referrer">` : esc(init);
+    if(d) d.innerHTML = `<span class="wa">${ava}</span><span class="wt"><b>${esc(u.first_name || u.username || 'Профиль')}</b><small>💎 ${esc(bal)} алмазов</small></span>`;
+    if(m) m.innerHTML = `<span class="wi ws-acc-ava">${ava}</span><span class="wt">💎 ${esc(bal)}</span>`;
+  } else {
+    if(d) d.innerHTML = `<span class="wa" style="background:var(--lp-soft);color:var(--lp-muted)">${ic('send', 14)}</span><span class="wt"><b>Войти</b><small>125 алмазов на старте</small></span>`;
+    if(m) m.innerHTML = `<span class="wi">${ic('send', 14)}</span><span class="wt">Войти</span>`;
+  }
+}
+function afterAuthSuccess(){
+  renderAccBtn();
+  if(STATE.afterLogin){
+    const cb = STATE.afterLogin; STATE.afterLogin = null;
+    closeModal();
+    setTimeout(cb, 90);
+  } else if($('#accBody')){ renderAccBody(); }
 }
 
 async function refreshAuth(){
@@ -4024,23 +4106,64 @@ async function refreshAuth(){
       try{
         const r = await fetch(apiBase() + '/api/auth/webapp', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ initData: TG.initData }) });
         const j = await r.json().catch(()=>null);
-        if(r.ok && j && j.token){ auth = { token: j.token, user: j.user, isAdmin: !!j.isAdmin }; saveAuthSession(); console.log('[auth] вошли как', j.user.first_name, j.user.id, j.isAdmin ? '(админ)' : ''); }
+        if(r.ok && j && j.token){ auth = { token: j.token, user: j.user, isAdmin: !!j.isAdmin, balance: typeof j.balance === 'number' ? j.balance : null }; saveAuthSession(); console.log('[auth] вошли как', j.user.first_name, j.user.id, j.isAdmin ? '(админ)' : ''); }
         else console.warn('[auth] webapp auth:', j && (j.message || j.error));
       }catch(e){ console.warn('[auth] webapp fetch:', e); }
     } else if(auth && auth.token){
       try{
         const me = await apiFetch('/api/me');
-        auth.user = Object.assign({}, auth.user, me.user); auth.isAdmin = !!me.isAdmin; saveAuthSession();
+        auth.user = Object.assign({}, auth.user, me.user); auth.isAdmin = !!me.isAdmin; if(typeof me.balance === 'number') auth.balance = me.balance; saveAuthSession();
       }catch(e){ if(e.status === 401){ auth = null; saveAuthSession(); } }
     }
   }catch(e){ console.warn(e); }
   renderAccBtn();
+  if(auth && auth.token && STATE.afterLogin){ afterAuthSuccess(); }
 }
 
 function openAccount(){
   openModalShell(`<div class="modal-bg" id="modalBg" data-mc></div><div class="modal-card"><h3>Аккаунт</h3><div id="accBody"><p class="hint">Загрузка…</p></div><div class="modal-actions"><button class="btn btn-line" data-mc>Закрыть</button></div></div>`);
   renderAccBody();
 }
+// ---------- АЛМАЗЫ: 125 на старте, 50 за генерацию ----------
+async function chargeGeneration(){
+  if(!auth || !auth.token){ return false; }
+  try{
+    const j = await apiFetch('/api/credits/generate', { method:'POST', body:{} });
+    if(typeof j.balance === 'number'){ auth.balance = j.balance; saveAuthSession(); renderAccBtn(); }
+    return true;
+  }catch(e){
+    if(e.code === 'insufficient_credits'){
+      const bal = typeof e.balance === 'number' ? e.balance : (typeof auth.balance === 'number' ? auth.balance : 0);
+      auth.balance = bal; saveAuthSession(); renderAccBtn();
+      openInsuffModal(bal, e.cost || 50);
+    } else {
+      openNoticeModal('Не удалось списать алмазы', authErrorMessage(e));
+    }
+    return false;
+  }
+}
+function openNoticeModal(title, text){
+  openModalShell(`<div class="modal-bg" id="modalBg" data-mc></div><div class="modal-card"><h3>${esc(title)}</h3><p>${esc(text)}</p><div class="modal-actions"><button class="btn btn-acc" data-mc>Понятно</button></div></div>`);
+}
+function openInsuffModal(balance, cost=50){
+  const m = openModalShell(`<div class="modal-bg" id="modalBg" data-mc></div><div class="modal-card">
+    <span class="lp-kicker" style="color:var(--acc)">Алмазы</span>
+    <h3 style="margin-top:8px">Недостаточно алмазов</h3>
+    <p>На балансе <b>💎 ${esc(balance)}</b>, а одна генерация стоит <b>${esc(cost)} алмазов</b>. Не хватает ещё ${Math.max(0, Number(cost) - Number(balance))}.</p>
+    <div class="acc-bal"><span>💎</span><b>${esc(balance)}</b><small>алмазов на балансе</small></div>
+    <div class="modal-actions">${auth && auth.isAdmin ? '<button class="btn btn-line" id="insTopup" type="button">+50 алмазов (админ)</button>' : ''}<button class="btn btn-acc" data-mc>Понятно</button></div>
+  </div>`);
+  const b = m.querySelector('#insTopup'); if(b) b.onclick = ()=>adminTopup(50, ()=>{ closeModal(); });
+}
+async function adminTopup(amount, cb){
+  try{
+    const j = await apiFetch('/api/credits/grant', { method:'POST', body:{ uid: auth.user.id, amount } });
+    if(typeof j.balance === 'number'){ auth.balance = j.balance; saveAuthSession(); renderAccBtn(); }
+    showDsToast('Начислено +' + amount + ' 💎');
+    if(typeof cb === 'function') cb();
+  }catch(e){ showDsToast('Не удалось начислить: ' + authErrorMessage(e)); }
+}
+
 function renderAccBody(){
   const box = $('#accBody'); if(!box) return;
   if(auth && auth.user){
@@ -4049,16 +4172,18 @@ function renderAccBody(){
     box.innerHTML = `
       <div class="acc-head"><span class="acc-big">${u.photo_url ? `<img src="${esc(u.photo_url)}" alt="" referrerpolicy="no-referrer">` : esc(initial)}</span>
         <div><b>${esc(fullName)}</b>${u.username ? `<span>@${esc(u.username)}</span>` : ''}<small>Telegram ID: <b style="display:inline;font-size:12.5px">${esc(u.id)}</b> <button class="ds-copy" id="copyId" type="button">Скопировать</button></small></div></div>
+      <div class="acc-bal"><span>💎</span><b>${typeof auth.balance === 'number' ? esc(auth.balance) : '—'}</b><small>алмазов · генерация — 50</small>${auth.isAdmin ? '<button class="ds-copy" id="accTopup" type="button">+50 (админ)</button>' : ''}</div>
       ${auth.isAdmin ? '<div class="acc-badge">Администратор — видит все генерации</div>' : ''}
       <div class="acc-actions"><button class="btn btn-acc" id="accMy" type="button">Мои генерации</button>${auth.isAdmin ? '<button class="btn btn-line" id="accAll" type="button">Все генерации</button>' : ''}<button class="btn btn-line" id="accLogout" type="button">Выйти</button></div>
-      <p class="hint" style="margin-top:12px">Каждая новая генерация сохраняется в истории автоматически. Чтобы видеть все генерации пользователей, добавьте свой Telegram ID в переменную ADMIN_IDS воркера.</p>`;
+      <p class="hint" style="margin-top:12px">Каждая новая генерация стоит 50 алмазов и сохраняется в истории. При первом входе начисляется 125 алмазов.${auth.isAdmin ? ' Администратор может начислять алмазы кнопкой «+50 (админ)».' : ''}</p>`;
+    const topBtn = box.querySelector('#accTopup'); if(topBtn) topBtn.onclick = ()=>adminTopup(50, renderAccBody);
     box.querySelector('#copyId').onclick = async ()=>{ try{ await navigator.clipboard.writeText(String(u.id)); showDsToast('ID скопирован'); }catch(e){} };
     box.querySelector('#accMy').onclick = ()=>openHistory('my');
     const allBtn = box.querySelector('#accAll'); if(allBtn) allBtn.onclick = ()=>openHistory('all');
     box.querySelector('#accLogout').onclick = ()=>{ auth = null; saveAuthSession(); renderAccBtn(); closeModal(); showDsToast('Вы вышли из аккаунта'); };
     return;
   }
-  box.innerHTML = `<p>Войдите через Telegram, чтобы сохранять свои генерации и видеть, что и когда вы создавали. Без входа приложение тоже работает — но история не сохраняется.</p><div id="tgLoginBox" class="tg-login-box"></div>`;
+  box.innerHTML = `<p>Войдите через Telegram — вы получите <b>125 алмазов</b> на старте (одна генерация стоит 50 алмазов). История генераций и баланс привязаны к аккаунту.</p><div id="tgLoginBox" class="tg-login-box"></div>`;
   if(IN_TG){ box.querySelector('#tgLoginBox').innerHTML = '<button class="btn btn-acc" id="tgRetry" type="button">Войти через Telegram</button>'; box.querySelector('#tgRetry').onclick = async ()=>{ await refreshAuth(); renderAccBody(); }; return; }
   loadTgLoginWidget();
 }
@@ -4088,8 +4213,9 @@ window.onTelegramAuth = async (user)=>{
     const r = await fetch(apiBase() + '/api/auth/telegram', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ data: user }) });
     const j = await r.json().catch(()=>null);
     if(r.ok && j && j.token){
-      auth = { token: j.token, user: j.user, isAdmin: !!j.isAdmin }; saveAuthSession(); renderAccBtn(); renderAccBody();
+      auth = { token: j.token, user: j.user, isAdmin: !!j.isAdmin, balance: typeof j.balance === 'number' ? j.balance : null }; saveAuthSession();
       showDsToast('Вы вошли как ' + (j.user.first_name || j.user.username));
+      afterAuthSuccess();
     } else {
       if(box) box.innerHTML = `<div class="ds-row err"><span class="ds-ico">✕</span><span>${esc((j && (j.message || j.error)) || 'Не удалось войти через Telegram')}</span></div>`;
     }
@@ -4168,6 +4294,7 @@ async function openHistoryItem(key){
 }
 
 $('#accBtn').onclick = openAccount;
+$('#balChip').onclick = openAccount;
 renderAccBtn();
 
 // ======================= ЗАПУСК =======================

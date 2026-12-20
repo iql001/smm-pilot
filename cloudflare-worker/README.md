@@ -19,6 +19,9 @@
   — история генераций в KV namespace `HISTORY`; `…/all` доступно только ID из `ADMIN_IDS`.
 - `POST /api/publish` — сохраняет автономный HTML лендинга в KV (`p:<id>`) и возвращает ссылку;
   `GET /p/<id>` — отдаёт опубликованную страницу (без авторизации).
+- `POST /api/credits/generate` — списывает 50 алмазов за генерацию (стартовый баланс 125,
+  ключ `bal:<uid>` в KV); при нехватке отвечает 402 `insufficient_credits`.
+- `POST /api/credits/grant` — начисление алмазов (только для `ADMIN_IDS`).
 
 ## Настройка в панели Cloudflare (с телефона)
 
