@@ -209,6 +209,22 @@ function bearer(request) {
 }
 function trimMeta(s, n) { return String(s || '').replace(/\s+/g, ' ').trim().slice(0, n); }
 
+function randomId(len = 10) {
+  const alphabet = 'abcdefghijkmnpqrstuvwxyz23456789';
+  const bytes = new Uint8Array(len); crypto.getRandomValues(bytes);
+  let out = ''; for (const b of bytes) out += alphabet[b % alphabet.length];
+  return out;
+}
+async function handlePublished(request, env, url) {
+  const id = url.pathname.replace(/^\/p\//, '').replace(/\/+$/, '');
+  const notFound = () => new Response('<!doctype html><meta charset="utf-8"><title>Страница не найдена</title><body style="font-family:system-ui;padding:40px;text-align:center"><h2>404</h2><p>Такой страницы нет или она была удалена.</p></body>', { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+  if (!/^[a-z0-9]{5,20}$/.test(id)) return notFound();
+  if (!env.HISTORY) return new Response('Хранилище не настроено', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  const html = await env.HISTORY.get('p:' + id);
+  if (!html) return notFound();
+  return new Response(html, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=120', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' } });
+}
+
 async function handleApi(request, env, ctx, cors, url) {
   const path = url.pathname.replace(/\/+$/, '') || '/api';
   const method = request.method;
@@ -250,6 +266,21 @@ async function handleApi(request, env, ctx, cors, url) {
 
   if (path === '/api/me' && method === 'GET') {
     return jsonResponse({ ok: true, user, isAdmin: admin }, 200, cors);
+  }
+
+  if (path === '/api/publish' && method === 'POST') {
+    if (!kv) return jsonResponse({ error: 'history_not_configured', message: 'В воркере не привязан KV namespace HISTORY' }, 503, cors);
+    const body = await readJson(request);
+    const html = body && body.html;
+    if (typeof html !== 'string' || html.length < 500) return jsonResponse({ error: 'bad_html' }, 400, cors);
+    if (html.length > 2000000) return jsonResponse({ error: 'html_too_large', message: 'Страница больше 2 МБ' }, 413, cors);
+    const id = randomId(10);
+    const ts = Date.now();
+    const meta = { ts, uid: sess.uid, name: trimMeta(sess.fn || '', 40), username: trimMeta(sess.un || '', 30),
+      project: trimMeta(body.name || '', 42), title: trimMeta(body.title || '', 70) };
+    try { await kv.put('p:' + id, html, { metadata: meta }); }
+    catch (e) { return jsonResponse({ error: 'kv_error', message: String(e && e.message || e) }, 500, cors); }
+    return jsonResponse({ ok: true, id, url: url.origin + '/p/' + id }, 200, cors);
   }
 
   if (path === '/api/history' && method === 'POST') {
@@ -325,6 +356,10 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+
+    if (url.pathname.startsWith('/p/') && request.method === 'GET') {
+      return handlePublished(request, env, url);
+    }
 
     if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
       return handleApi(request, env, ctx, cors, url);

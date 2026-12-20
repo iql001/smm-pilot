@@ -978,6 +978,35 @@
   .btn-sm{padding:8px 12px;font-size:12.5px;border-radius:10px}
   .hist-btns .btn-line.arm{background:#FDE7E4;border-color:#E8552A;color:#B3341A}
   @media(max-width:520px){ .hist-item{align-items:flex-start;flex-wrap:wrap} .hist-btns{width:100%;justify-content:flex-end} .acc-btn .acc-name{max-width:76px} }
+
+  /* ===================== ПУБЛИКАЦИЯ ЛЕНДИНГА В СЕТЬ ===================== */
+  .pub-fab{position:fixed;right:14px;top:50%;transform:translateY(-50%);z-index:48;display:flex;flex-direction:column;align-items:center;gap:4px;padding:11px 11px 9px;border-radius:20px;border:none;cursor:pointer;
+    background:linear-gradient(160deg,var(--lp-accent),var(--lp-accent2));color:var(--lp-onacc);font:800 11px/1 var(--sans);letter-spacing:.03em;
+    box-shadow:0 18px 36px -14px rgba(0,0,0,.55);transition:transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s}
+  .pub-fab:hover{transform:translateY(-50%) scale(1.07)}
+  .pub-fab:active{transform:translateY(-50%) scale(.98)}
+  .pub-fab .pub-fab-ic{font-size:20px;line-height:1}
+  .pub-fab::before{content:"";position:absolute;inset:-5px;border-radius:25px;border:1.5px solid var(--lp-accent);opacity:.35;animation:pubPulse 2.4s ease-in-out infinite;pointer-events:none}
+  @keyframes pubPulse{0%,100%{transform:scale(1);opacity:.35}50%{transform:scale(1.09);opacity:0}}
+  .pub-checks{border:1px solid var(--line);border-radius:16px;padding:13px 15px;background:#fff;margin:12px 0 12px}
+  .pub-checks b{display:block;font-size:15.5px;line-height:1.25}
+  .pub-checks span.pub-t{display:block;font-size:13.5px;color:var(--muted);margin-top:2px}
+  .pub-meta{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:9px;font-size:12.5px;color:var(--muted)}
+  .pub-meta span{background:var(--soft);border-radius:99px;padding:3px 10px}
+  .pub-url{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .pub-url input{flex:1;min-width:170px;padding:11px 13px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-size:13.5px;color:var(--ink);outline:none}
+  .pub-open{margin-top:10px}
+  .api-steps{display:flex;flex-direction:column;gap:8px;margin:10px 0 6px}
+  .api-step{display:flex;gap:10px;align-items:flex-start;background:var(--soft);border-radius:12px;padding:9px 12px;font-size:13.5px;line-height:1.45;color:var(--ink)}
+  .api-step b{flex:none;width:21px;height:21px;border-radius:50%;display:grid;place-items:center;background:var(--acc);color:#fff;font-size:11.5px;margin-top:1px}
+  .modal-card p{color:var(--muted);font-size:14px;margin:0 0 10px;line-height:1.5}
+  .modal-card label{display:block;font-size:12.5px;color:var(--muted);margin:12px 0 5px;font-weight:600}
+  .modal-card input{width:100%;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:#fff;outline:none;font-size:15px;color:var(--ink)}
+  .modal-card input:focus{border-color:var(--acc)}
+  @media(max-width:760px){
+    .pub-fab{right:8px;padding:10px 8px 8px;font-size:10px;border-radius:16px;gap:3px}
+    .pub-fab .pub-fab-ic{font-size:17px}
+  }
 </style>
 </head>
 <body>
@@ -2816,7 +2845,7 @@ async function tgUploadChatPhoto(token, chatId, blob){
 }
 async function applyTelegram(){
   const d = getDesign('telegram'); const rows = [];
-  if(!apiCfg.tgToken || !apiCfg.tgChannel){ openSettings('api', 'Для оформления канала через бота укажите токен бота и @username канала (бот должен быть администратором с правом изменения информации).'); return; }
+  if(!apiCfg.tgToken || !apiCfg.tgChannel){ requestPlatformApi('telegram', 'Для оформления канала нужен бот-администратор канала.', applyTelegram); return; }
   renderDsLog([{ok:null, text:'Проверяю бота и канал…'}]);
   let me = null, chat = null;
   try{ me = await tgCall(apiCfg.tgToken, 'getMe', {}); }catch(e){ pushDsLog(rows, false, 'Бот: '+e.message+' — проверьте токен'); return; }
@@ -2861,7 +2890,7 @@ function vkJsonp(method, params){
 }
 async function applyVK(){
   const d = getDesign('vk'); const rows = [];
-  if(!apiCfg.vkToken || !apiCfg.vkGroup){ openSettings('api', 'Для оформления сообщества через VK API укажите токен доступа (права groups) и числовой ID сообщества.'); return; }
+  if(!apiCfg.vkToken || !apiCfg.vkGroup){ requestPlatformApi('vk', 'Для оформления сообщества нужен доступ к VK API.', applyVK); return; }
   renderDsLog([{ok:null, text:'Проверяю сообщество…'}]);
   const call = async (method, params)=>{ const r = await vkJsonp(method, {...params, access_token: apiCfg.vkToken}); if(r && r.error) throw new Error(r.error.error_msg || ('VK error '+r.error.error_code)); return r && r.response; };
   let grp = null;
@@ -3025,7 +3054,7 @@ function tgHtml(text){
 
 async function publishTelegramPost(){
   const rows = []; const box = $('#pubText'); const text = box ? box.value.trim() : '';
-  if(!apiCfg.tgToken || !apiCfg.tgChannel){ openSettings('api', 'Для публикации в Telegram укажите токен бота и @username канала. Бот должен быть администратором с правом публикации сообщений.'); return; }
+  if(!apiCfg.tgToken || !apiCfg.tgChannel){ requestPlatformApi('telegram', 'Для публикации поста нужен бот-администратор канала с правом публикации.', publishTelegramPost); return; }
   if(!text){ pushPubLog(rows, false, 'Текст поста пустой'); return; }
   renderPubLog([{ok:null, text:'Публикую в Telegram…'}]);
   const token = apiCfg.tgToken, chatId = apiCfg.tgChannel;
@@ -3062,7 +3091,7 @@ async function publishTelegramPost(){
 
 async function publishVKPost(){
   const rows = []; const box = $('#pubText'); const text = box ? box.value.trim() : '';
-  if(!apiCfg.vkToken || !apiCfg.vkGroup){ openSettings('api', 'Для публикации во ВКонтакте укажите токен с правами wall, photos, groups и числовой ID сообщества.'); return; }
+  if(!apiCfg.vkToken || !apiCfg.vkGroup){ requestPlatformApi('vk', 'Для публикации на стене нужен токен с правами wall, photos, groups.', publishVKPost); return; }
   if(!text){ pushPubLog(rows, false, 'Текст поста пустой'); return; }
   renderPubLog([{ok:null, text:'Публикую во ВКонтакте…'}]);
   const call = async (method, params)=>{ const r = await vkJsonp(method, {...params, access_token: apiCfg.vkToken}); if(r && r.error) throw new Error(r.error.error_msg || ('VK error '+r.error.error_code)); return r && r.response; };
@@ -3093,7 +3122,7 @@ async function publishVKPost(){
 
 async function publishInstagramPost(){
   const rows = []; const box = $('#pubText'); const text = box ? box.value.trim() : '';
-  if(!apiCfg.igToken || !apiCfg.igUserId){ openSettings('api', 'Для публикации в Instagram укажите токен Graph API (права instagram_content_publish, instagram_basic, pages_show_list) и ID бизнес-аккаунта Instagram, связанного со страницей Facebook.'); return; }
+  if(!apiCfg.igToken || !apiCfg.igUserId){ requestPlatformApi('instagram', 'Для публикации в Instagram нужен доступ Graph API бизнес-аккаунта.', publishInstagramPost); return; }
   if(!text){ pushPubLog(rows, false, 'Текст поста пустой'); return; }
   renderPubLog([{ok:null, text:'Готовлю публикацию в Instagram…'}]);
   const media = postMediaFor('instagram');
@@ -3533,10 +3562,11 @@ function renderLanding(){
     <div class="lp-ambient" aria-hidden="true"><i></i><i></i><i></i></div>
     ${editorHtml}${nav}${hero}${ticker}${stats}${about}${values}${manifesto}${benefits}${offers}${steps}${audience}${principles}${gallerySec}${posts}${faq}${cta}${footer}
     <canvas class="lp-fx" id="lpFx" aria-hidden="true"></canvas>
-  </div></div>`;
+  </div></div><button class="pub-fab" id="pubFab" type="button" title="Выложить лендинг в интернет"><span class="pub-fab-ic">🌐</span><span>В сеть</span></button>`;
 
   // обработчики
   bindSide();
+  const pubFab = lp.querySelector('#pubFab'); if(pubFab) pubFab.onclick = openPublishModal;
   const regenBtn = lp.querySelector('#regenBtn');
   if(regenBtn) regenBtn.onclick = regenerate;
   const editBtn = lp.querySelector('#editBtn');
@@ -3787,53 +3817,161 @@ function bindEditor(){
   });
 }
 
-// ======================= НАСТРОЙКИ ФОТО =======================
-function openSettings(section, hint){
-  const m = openModalShell(`
-    <div class="modal-bg" id="modalBg" data-mc></div>
-    <div class="modal-card">
-      <h3>Настройки</h3>
-      ${hint?`<div class="modal-hint">${esc(hint)}</div>`:''}
-      <div class="set-sec">
-        <div class="set-title">Оформление аккаунтов через API</div>
-        <p>Telegram: бот от @BotFather — администратор канала с правами публикации и изменения информации (оформление и публикация постов). ВКонтакте: токен с правами groups, wall, photos (оформление и публикация на стене). Instagram: токен Graph API бизнес-аккаунта — публикация фото-постов (аватар и био меняются вручную). TikTok: публикация видео напрямую из браузера недоступна. Ключи хранятся только в этом браузере.</p>
-        <label>Telegram: токен бота</label>
-        <input type="password" id="setTgToken" placeholder="123456789:AA…" value="${esc(apiCfg.tgToken)}">
-        <label>Telegram: @username канала или ID (-100…)</label>
-        <input type="text" id="setTgChannel" placeholder="@my_channel" value="${esc(apiCfg.tgChannel)}">
-        <label>VK: access token (права groups)</label>
-        <input type="password" id="setVkToken" placeholder="vk1.a…" value="${esc(apiCfg.vkToken)}">
-        <label>VK: ID сообщества (число)</label>
-        <input type="text" id="setVkGroup" placeholder="123456789" value="${esc(apiCfg.vkGroup)}">
-        <label>Instagram: access token (instagram_content_publish, instagram_basic)</label>
-        <input type="password" id="setIgToken" placeholder="EAAG…" value="${esc(apiCfg.igToken)}">
-        <label>Instagram: ID бизнес-аккаунта</label>
-        <input type="text" id="setIgUserId" placeholder="178414…" value="${esc(apiCfg.igUserId)}">
-      </div>
-      <div class="set-sec">
-        <div class="set-title">Фотостоки</div>
-        <p>Тексты для лендинга создаются автоматически. Здесь можно указать ключи источников фотографий, чтобы картинки были качественнее.</p>
-        <label>Pexels API key</label>
-        <input type="password" id="setPexels" placeholder="Бесплатный ключ с pexels.com/api" value="${esc(photoCfg.pexelsKey)}">
-        <label>Openverse token (необязательно)</label>
-        <input type="password" id="setOpenverse" placeholder="client_id:client_secret" value="${esc(photoCfg.openverseToken)}">
-      </div>
-      <div class="modal-ok">Без ключей фото берутся из Wikimedia Commons и Википедии — бесплатно и с коммерчески пригодными лицензиями. Ключи хранятся только в этом браузере.</div>
-      <div class="modal-actions"><button class="btn btn-line" id="modalCancel" data-mc>Отмена</button><button class="btn btn-acc" id="modalSave">Сохранить</button></div>
-    </div>`);
-  m.querySelector('#modalSave').onclick = ()=>{
-    photoCfg.pexelsKey = m.querySelector('#setPexels').value.trim();
-    photoCfg.openverseToken = m.querySelector('#setOpenverse').value.trim();
-    apiCfg.tgToken = m.querySelector('#setTgToken').value.trim();
-    apiCfg.tgChannel = m.querySelector('#setTgChannel').value.trim();
-    apiCfg.vkToken = m.querySelector('#setVkToken').value.trim();
-    apiCfg.vkGroup = m.querySelector('#setVkGroup').value.trim();
-    apiCfg.igToken = m.querySelector('#setIgToken').value.trim();
-    apiCfg.igUserId = m.querySelector('#setIgUserId').value.trim();
-    savePhotoCfg(); saveApiCfg(); mediaCache = null; openverseDown = false; closeModal();
-    if(section==='api' && STATE.view && STATE.view!=='landing' && $('#dsPanel')){ showDsToast('Ключи сохранены — нажмите кнопку ещё раз'); }
+// ======================= ЗАПРОС API ПРЯМО В РАЗДЕЛЕ СОЦСЕТИ =======================
+const PLATFORM_API = {
+  telegram: {
+    service:'Telegram', title:'Подключение Telegram-бота',
+    lead:'Чтобы оформлять канал и публиковать посты, нужен бот, который является администратором канала.',
+    steps:[
+      'Откройте @BotFather в Telegram и отправьте /newbot (или выберите уже созданного бота через /mybots).',
+      'Скопируйте токен вида 123456789:AA… — он выдаётся сразу после создания бота.',
+      'Добавьте бота администратором вашего канала: Управление каналом → Администраторы → Добавить. Включите права «Публикация сообщений» и «Изменение информации».',
+      'Вставьте токен и @username канала (или числовой ID вида -100…) в поля ниже.'
+    ],
+    fields:[{k:'tgToken',label:'Токен бота',type:'password',ph:'123456789:AA…'},{k:'tgChannel',label:'@username канала или ID (-100…)',type:'text',ph:'@my_channel'}]
+  },
+  vk: {
+    service:'ВКонтакте', title:'Подключение ВКонтакте',
+    lead:'Понадобится токен администратора сообщества и числовой ID сообщества.',
+    steps:[
+      'Зайдите на dev.vk.com → «Мои приложения» → «Создать приложение» (тип «Веб-сайт» или Standalone).',
+      'В настройках приложения включите права: groups, wall, photos.',
+      'Получите access token: например, на vkhost.github.io укажите ID приложения, отметьте права groups, wall, photos и нажмите «Получить токен».',
+      'ID сообщества — число из адреса сообщества (vk.com/club123456 или vk.com/public123456) либо из раздела «Управление → Настройки». Вставьте токен и ID ниже.'
+    ],
+    fields:[{k:'vkToken',label:'Access token (права groups, wall, photos)',type:'password',ph:'vk1.a…'},{k:'vkGroup',label:'ID сообщества (число)',type:'text',ph:'123456789'}]
+  },
+  instagram: {
+    service:'Instagram', title:'Подключение Instagram Graph API',
+    lead:'Для публикации постов нужен бизнес-аккаунт Instagram, связанный со страницей Facebook.',
+    steps:[
+      'Переведите аккаунт Instagram в бизнес-аккаунт и привяжите его к странице Facebook (Настройки Instagram → Аккаунт → Публикация в Facebook).',
+      'Создайте приложение на developers.facebook.com → «Мои приложения» → «Создать приложение», добавьте продукт Instagram Graph API.',
+      'Получите долгосрочный токен доступа с правами instagram_basic, instagram_content_publish, pages_show_list (через Graph API Explorer).',
+      'Узнайте ID бизнес-аккаунта Instagram: в Graph API Explorer запросите me/accounts → поле instagram_business_account.id. Вставьте токен и ID ниже.'
+    ],
+    fields:[{k:'igToken',label:'Access token Graph API',type:'password',ph:'EAAG…'},{k:'igUserId',label:'ID бизнес-аккаунта Instagram',type:'text',ph:'178414…'}]
+  }
+};
+function requestPlatformApi(key, hint, after){
+  const p = PLATFORM_API[key]; if(!p) return;
+  const m = openModalShell(`<div class="modal-bg" id="modalBg" data-mc></div><div class="modal-card">
+    <span class="lp-kicker" style="color:var(--acc)">Подключение API · ${esc(p.service)}</span>
+    <h3 style="margin-top:8px">${esc(p.title)}</h3>
+    <p>${esc(p.lead)}</p>
+    ${hint ? `<div class="modal-hint">${esc(hint)}</div>` : ''}
+    <div class="api-steps">${p.steps.map((st,i)=>`<div class="api-step"><b>${i+1}</b><span>${esc(st)}</span></div>`).join('')}</div>
+    ${p.fields.map(f=>`<label>${esc(f.label)}</label><input type="${f.type}" id="api_${f.k}" placeholder="${esc(f.ph)}" value="${esc(apiCfg[f.k]||'')}" autocomplete="off">`).join('')}
+    <div class="modal-ok" id="apiOk">Ключи сохраняются только в этом браузере и отправляются напрямую в ${esc(p.service)}. После сохранения действие продолжится автоматически.</div>
+    <div class="modal-actions"><button class="btn btn-line" data-mc>Отмена</button><button class="btn btn-acc" id="apiSave">Сохранить и продолжить</button></div>
+  </div>`);
+  m.querySelector('#apiSave').onclick = ()=>{
+    let allFilled = true;
+    p.fields.forEach(f=>{ const el = m.querySelector('#api_' + f.k); const v = el ? el.value.trim() : ''; apiCfg[f.k] = v; if(!v) allFilled = false; });
+    if(!allFilled){ const okEl = m.querySelector('#apiOk'); okEl.textContent = 'Заполните все поля — без них подключение не сработает'; okEl.style.borderColor = '#D9432F'; return; }
+    saveApiCfg(); closeModal();
+    if(typeof after === 'function') setTimeout(after, 60);
   };
-  if(section==='api'){ setTimeout(()=>{ const f = m.querySelector('#setTgToken'); if(f) f.focus(); }, 80); }
+  setTimeout(()=>{ const f = m.querySelector('.modal-card input'); if(f){ try{ f.focus({ preventScroll:true }); }catch(e){} } }, 80);
+}
+
+// ======================= ПУБЛИКАЦИЯ ЛЕНДИНГА В ИНТЕРНЕТ =======================
+function buildStandaloneFx(kind, pal){
+  const cfg = JSON.stringify({ kind: kind || 'wind', c: [pal.accent, pal.accent2, pal.glow1 || pal.accent, pal.glow2 || pal.accent2], dark: !!pal.dark });
+  return `<script>(function(){
+var C=${cfg};var cv=document.getElementById('pubFx');if(!cv||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+var ctx=cv.getContext('2d');var W=0,H=0,DPR=Math.min(window.devicePixelRatio||1,2),P=[],gust=0;
+function R(a,b){return a+Math.random()*(b-a)}
+function rs(){W=window.innerWidth;H=window.innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cv.style.width=W+'px';cv.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0);build()}
+function build(){var n=Math.max(16,Math.min(84,Math.round(W*H/16000)));P=[];for(var i=0;i<n;i++){
+ if(C.kind==='rain')P.push({x:R(-100,W+120),y:R(-H,H),len:R(14,32),vy:R(9,17),vx:R(-2.6,-1.2),a:R(.22,.5),w:R(1,1.6),c:i%3===0?C.c[1]:'#ffffff'});
+ else if(C.kind==='snow')P.push({x:R(0,W),y:R(0,H),r:R(1.6,4.4),vy:R(.5,1.5),sw:R(.4,1.3),ph:R(0,6.28),a:R(.4,.85),c:'#ffffff'});
+ else if(C.kind==='embers')P.push({x:R(0,W),y:R(0,H),r:R(1.2,3.4),vy:R(-1.3,-.4),sw:R(.3,1),ph:R(0,6.28),a:R(.35,.85),c:i%3===0?C.c[1]:C.c[0]});
+ else if(C.kind==='petals')P.push({x:R(0,W),y:R(0,H),s:R(4,9),vy:R(.5,1.3),sw:R(.5,1.4),ph:R(0,6.28),rot:R(0,6.28),vr:R(-.03,.03),a:R(.35,.75),c:i%3===0?C.c[1]:C.c[0]});
+ else if(C.kind==='stars')P.push({x:R(0,W),y:R(0,H),r:R(.7,2.2),tw:R(.015,.05),ph:R(0,6.28),vx:R(-.08,.08),vy:R(-.05,.05),a:R(.3,.8),c:i%4===0?C.c[1]:(i%4===1?C.c[0]:'#ffffff')});
+ else if(i%3===0)P.push({x:R(0,W),y:R(0,H),len:R(60,160),vy:R(-.2,.2),vx:R(2.2,4.2),a:R(.12,.3),w:R(1,1.7),c:i%2?C.c[0]:C.c[1],curve:R(10,24),streak:true});
+ else P.push({x:R(0,W),y:R(0,H),s:R(4,8),vy:R(.2,.9),vx:R(1.4,2.8),ph:R(0,6.28),rot:R(0,6.28),vr:R(-.04,.04),a:R(.4,.8),c:i%3===0?C.c[1]:C.c[0],leaf:true});
+}}
+function step(d){ctx.clearRect(0,0,W,H);var g=1+gust*4.2;for(var i=0;i<P.length;i++){var p=P[i];
+ if(p.streak){p.ph+=.08*d;p.x+=(p.vx+gust*7)*d;p.y+=Math.sin(p.ph)*.35*d;if(p.x-p.len>W+20){p.x=-p.len-100;p.y=R(0,H)}ctx.strokeStyle=p.c;ctx.globalAlpha=p.a*(.55+gust*.7);ctx.lineWidth=p.w;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.quadraticCurveTo(p.x+p.len*.5,p.y-p.curve,p.x+p.len,p.y+p.curve*.2);ctx.stroke()}
+ else if(p.leaf){p.ph+=.035*d;p.x+=(p.vx+gust*6)*d;p.y+=(p.vy+Math.sin(p.ph)*.9+gust*1.6)*d;p.rot+=(p.vr+gust*.05)*d;if(p.x>W+20){p.x=-20;p.y=R(0,H)}if(p.y>H+20){p.y=-20;p.x=R(0,W)}ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.globalAlpha=p.a*.9;ctx.fillStyle=p.c;ctx.beginPath();ctx.ellipse(0,0,p.s,p.s*.42,0,0,6.283);ctx.fill();ctx.restore()}
+ else if(C.kind==='rain'){p.x+=(p.vx-gust*3)*d*g*.55;p.y+=p.vy*g*d;if(p.y>H+30){p.y=-30;p.x=R(0,W+160)}ctx.strokeStyle=p.c;ctx.globalAlpha=p.a*.8;ctx.lineWidth=p.w;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+p.vx*1.8-gust*2,p.y+p.len);ctx.stroke()}
+ else if(C.kind==='snow'){p.ph+=.03*d;p.x+=(Math.sin(p.ph)*p.sw*.6-gust*1.8)*d;p.y+=p.vy*g*d;if(p.y>H+10){p.y=-10;p.x=R(0,W)}ctx.globalAlpha=p.a*.9;ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,6.283);ctx.fill()}
+ else if(C.kind==='embers'){p.ph+=.05*d;p.x+=(Math.sin(p.ph)*p.sw*.5+gust*5.5)*d;p.y+=(p.vy-gust*1.2)*d;if(p.y<-10){p.y=H+10;p.x=R(0,W)}if(p.x>W+10)p.x=-10;ctx.globalAlpha=p.a*(.55+Math.abs(Math.sin(p.ph))*.45);ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,p.r*(.8+gust*.5),0,6.283);ctx.fill()}
+ else if(C.kind==='petals'){p.ph+=.03*d;p.x+=(Math.sin(p.ph)*p.sw*.8+gust*5)*d;p.y+=(p.vy+gust*1.2)*d;p.rot+=(p.vr+gust*.06)*d;if(p.y>H+12){p.y=-12;p.x=R(0,W)}if(p.x>W+12)p.x=-12;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.globalAlpha=p.a*.85;ctx.fillStyle=p.c;ctx.beginPath();ctx.ellipse(0,0,p.s,p.s*.55,0,0,6.283);ctx.fill();ctx.restore()}
+ else{p.ph+=p.tw*d*(1+gust*5);p.x+=(p.vx+gust*1.6)*d;p.y+=p.vy*d;if(p.x>W+8)p.x=-8;if(p.x<-8)p.x=W+8;if(p.y>H+8)p.y=-8;if(p.y<-8)p.y=H+8;ctx.globalAlpha=p.a*(.45+Math.abs(Math.sin(p.ph))*.55);ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,6.283);ctx.fill()}
+}ctx.globalAlpha=1}
+var last=0,lt=0,ltm=0;function kick(t){var n=performance.now();var dy=t-lt;var dt=Math.max(8,n-ltm);lt=t;ltm=n;if(dy>0)gust=Math.min(2,Math.max(gust,dy/dt*1.15))}
+var sc=document.getElementById('landing');window.addEventListener('scroll',function(){kick(window.scrollY||document.documentElement.scrollTop||0)},{passive:true});if(sc)sc.addEventListener('scroll',function(){kick(sc.scrollTop)},{passive:true});
+rs();window.addEventListener('resize',rs,{passive:true});function loop(t){var dt=Math.min(40,t-last||16);last=t;gust*=Math.pow(.92,dt/16);step(dt/16);requestAnimationFrame(loop)}requestAnimationFrame(loop);
+})();<\/script>`;
+}
+function standaloneFormScript(){
+  return `<script>document.addEventListener('submit',function(e){var f=e.target;if(!f||!f.classList||!f.classList.contains('lp-form'))return;e.preventDefault();var n=((f.querySelector('[name=name]')||{}).value||'').trim();var c=((f.querySelector('[name=contact]')||{}).value||'').trim();var msg=f.parentNode.querySelector('.lp-form-msg');if(!n||!c){if(msg)msg.textContent='Заполните имя и контакт';return}f.style.display='none';if(msg)msg.textContent='Спасибо, '+n+'! Мы свяжемся с вами.';});<\/script>`;
+}
+
+function buildStandaloneHtml(){
+  const b = STATE.brief; const lpRoot = document.querySelector('#landing .lp'); if(!lpRoot) throw new Error('Лендинг не найден');
+  const pal = PALETTES.find(x=>x.id===STATE.palette) || PALETTES[0];
+  const clone = lpRoot.cloneNode(true);
+  clone.querySelectorAll('.lp-editor, .lp-fx, #lpFx').forEach(n=>n.remove());
+  clone.querySelectorAll('.reveal').forEach(n=>n.classList.add('in'));
+  clone.querySelectorAll('.lp-nav-right button').forEach(n=>n.remove());
+  const badge = clone.querySelector('.lp-foot-badge'); if(badge) badge.textContent = 'Опубликовано';
+  const note = clone.querySelector('.lp-foot-note'); if(note) note.textContent = note.textContent.replace(/Это предварительный макет:[^.]*\.\s*/,'').replace('Пробный лендинг не опубликован в интернете.','').replace(/\s+/g,' ').trim();
+  let css = ''; document.querySelectorAll('style').forEach(st=>{ css += st.textContent + '\n'; });
+  css = css.replace(/<\/style/gi, '<\\/style');
+  const rootStyle = document.querySelector('#landing').style;
+  const vars = ['--lp-bg','--lp-surface','--lp-ink','--lp-muted','--lp-line','--lp-soft','--lp-accent','--lp-accent2','--lp-glow1','--lp-glow2','--lp-onacc'].map(k=>`${k}:${rootStyle.getPropertyValue(k)}`).join(';');
+  const fx = buildStandaloneFx(pal.fx || 'wind', pal);
+  const form = standaloneFormScript();
+  const title = `${b.name} — ${b.heroTitle||b.tagline||''}`;
+  const desc = short(b.heroLead||b.tagline||'', 160);
+  return `<!doctype html>\n<html lang="ru">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>${esc(title)}</title>\n<meta name="description" content="${esc(desc)}">\n<meta name="theme-color" content="${pal.bg}">\n<style>${css}\nhtml{scroll-behavior:smooth}\nbody{margin:0;background:${pal.bg};overflow:hidden}\n#landing{position:fixed;inset:0;overflow-y:auto;display:block!important;background:var(--lp-bg);color:var(--lp-ink)}\n</style>\n</head>\n<body>\n<div id="landing" class="on" style="${esc(vars)}"><div class="lp">${clone.innerHTML}</div><canvas class="lp-fx" id="pubFx" aria-hidden="true"></canvas></div>\n${fx}\n${form}\n</body>\n</html>`;
+}
+
+function openPublishModal(){
+  if(!auth || !auth.token){
+    const m = openModalShell(`<div class="modal-bg" id="modalBg" data-mc></div><div class="modal-card">
+      <span class="lp-kicker" style="color:var(--acc)">Публикация сайта</span>
+      <h3 style="margin-top:8px">Выложить лендинг в сеть</h3>
+      <p>Чтобы опубликовать лендинг в интернете, войдите через Telegram — сайт будет привязан к вашему аккаунту, а опубликованные страницы появятся в истории.</p>
+      <div class="modal-actions"><button class="btn btn-line" data-mc>Позже</button><button class="btn btn-acc" id="pubLogin" type="button">Войти через Telegram</button></div>
+    </div>`);
+    m.querySelector('#pubLogin').onclick = ()=>openAccount();
+    return;
+  }
+  const b = STATE.brief;
+  const palName = (PALETTES.find(p=>p.id===STATE.palette)||{}).name || STATE.palette;
+  const m = openModalShell(`<div class="modal-bg" id="modalBg" data-mc></div><div class="modal-card">
+    <span class="lp-kicker" style="color:var(--acc)">Публикация сайта</span>
+    <h3 style="margin-top:8px">Выложить лендинг в сеть</h3>
+    <p>На сайт попадёт текущая версия лендинга: тексты, палитра, фото и оформление. Если нужно что-то поправить — закройте окно и откройте «Редактировать».</p>
+    <div class="pub-checks"><b>${esc(b.name)}</b><span class="pub-t">${esc(b.heroTitle||'')}</span>
+      <div class="pub-meta"><span>Палитра: ${esc(palName)}</span><span>Фото: ${STATE.artOnly ? 'иллюстрации' : (STATE.media.length + ' шт.')}</span><span>Автор: ${esc(auth.user.first_name || auth.user.username || 'Telegram')}</span></div></div>
+    <div class="modal-hint" style="background:var(--soft);border-color:var(--line);color:var(--muted)">Сайт получит постоянную ссылку вида <b>…workers.dev/p/…</b> — её можно отправить клиенту или открыть с телефона. Форма заявки на опубликованном сайте показывает сообщение, но пока не отправляет данные.</div>
+    <div class="ds-log" id="pubLog"></div>
+    <div id="pubResult"></div>
+    <div class="modal-actions"><button class="btn btn-line" data-mc>Закрыть</button><button class="btn btn-acc" id="pubGo" type="button">Опубликовать</button></div>
+  </div>`);
+  m.querySelector('#pubGo').onclick = async ()=>{
+    const btn = m.querySelector('#pubGo'); const log = m.querySelector('#pubLog'); const res = m.querySelector('#pubResult');
+    btn.disabled = true; btn.textContent = 'Публикую…'; res.innerHTML = '';
+    log.innerHTML = '<div class="ds-row wait"><span class="ds-ico">…</span><span>Собираю лендинг в один HTML-файл…</span></div>';
+    try{
+      const html = buildStandaloneHtml();
+      log.innerHTML = `<div class="ds-row wait"><span class="ds-ico">…</span><span>Загружаю на сервер (${Math.round(html.length/1024)} КБ)…</span></div>`;
+      const j = await apiFetch('/api/publish', { method:'POST', body:{ html, name:b.name, title:b.heroTitle || '' } });
+      log.innerHTML = '<div class="ds-row ok"><span class="ds-ico">✓</span><span>Сайт опубликован!</span></div>';
+      STATE.publishedUrl = j.url;
+      res.innerHTML = `<div class="pub-url"><input type="text" id="pubUrlInput" readonly value="${esc(j.url)}"><button class="btn btn-acc" id="pubCopy" type="button">Копировать</button></div><div class="pub-open"><a class="btn btn-line" href="${esc(j.url)}" target="_blank" rel="noopener">Открыть сайт ↗</a></div>`;
+      res.querySelector('#pubCopy').onclick = async ()=>{ try{ await navigator.clipboard.writeText(j.url); showDsToast('Ссылка скопирована'); }catch(e){ const i=res.querySelector('#pubUrlInput'); i.select(); try{ document.execCommand('copy'); showDsToast('Ссылка скопирована'); }catch(_){} } };
+      btn.textContent = 'Опубликовать ещё раз'; btn.disabled = false;
+    }catch(e){
+      log.innerHTML = `<div class="ds-row err"><span class="ds-ico">✕</span><span>${esc(authErrorMessage(e))}</span></div>`;
+      btn.textContent = 'Попробовать снова'; btn.disabled = false;
+    }
+  };
 }
 
 // ======================= АККАУНТ TELEGRAM И ИСТОРИЯ ГЕНЕРАЦИЙ =======================

@@ -17,6 +17,8 @@
 - `GET /api/me` — профиль по токену сессии (`SESSION_SECRET`).
 - `POST /api/history`, `GET /api/history`, `GET /api/history/all`, `GET|DELETE /api/history/item?key=…`
   — история генераций в KV namespace `HISTORY`; `…/all` доступно только ID из `ADMIN_IDS`.
+- `POST /api/publish` — сохраняет автономный HTML лендинга в KV (`p:<id>`) и возвращает ссылку;
+  `GET /p/<id>` — отдаёт опубликованную страницу (без авторизации).
 
 ## Настройка в панели Cloudflare (с телефона)
 
