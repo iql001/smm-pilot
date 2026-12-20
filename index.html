@@ -1263,7 +1263,7 @@ function renderIntro(){
         <p class="lead">Ответьте на несколько вопросов о себе или бизнесе. Дальше — дело техники: соберём стратегию, подберём фотографии и сверстаем пробный лендинг, который не стыдно показать.</p>
         <div class="intro-cta">
           <button class="btn btn-acc btn-lg" id="startBtn">Начать <span>→</span></button>
-          <span class="intro-note">Вход через Telegram · 125 алмазов на старте</span>
+          <span class="intro-note">Вход через Telegram · 999 алмазов на старте</span>
         </div>
         <div class="plats-row"><span>Telegram</span><span>Instagram</span><span>TikTok</span><span>ВКонтакте</span></div>
       </div>
@@ -1281,10 +1281,13 @@ function renderIntro(){
     </div>`;
   $('#startBtn').onclick = async ()=>{
     const begin = ()=>{ STATE.ans={}; STATE.idx=0; STATE.media=[]; STATE.brief=null; STATE.hidden=new Set(); STATE.heroKey=null; STATE.editing=false; STATE.artOnly=false; mediaCache=null; startQuiz(); };
-    if(!auth || !auth.token){ await refreshAuth(); }
-    if(!auth || !auth.token){ STATE.afterLogin = begin; openAccount(); return; }
-    if(typeof auth.balance === 'number' && auth.balance < 50){ openInsuffModal(auth.balance, 50); return; }
-    begin();
+    const tryStart = async ()=>{
+      if(!auth || !auth.token){ await refreshAuth(); }
+      if(!auth || !auth.token){ STATE.afterLogin = tryStart; openAccount(); return; }
+      if(typeof auth.balance === 'number' && auth.balance < 50){ openInsuffModal(auth.balance, 50); return; }
+      confirmSpend('Начать создание лендинга?', 'Одна генерация стоит 50 алмазов. Они спишутся после опроса, когда запустится сборка лендинга. Продолжить?', begin);
+    };
+    tryStart();
   };
 }
 
@@ -2603,14 +2606,18 @@ function bindSide(){
 // Пересоздать лендинг с новыми текстами, палитрой и фото, не повторяя опрос
 let regenBusy = false;
 async function regenerate(){
-  if(regenBusy) return; regenBusy = true;
-  try{
-    if(!auth || !auth.token){ STATE.afterLogin = ()=>regenerate(); openAccount(); return; }
-    const ok = await chargeGeneration(); if(!ok) return; // недостаточно алмазов — остаёмся на месте
-    STATE.editing = false; STATE.view = 'landing'; STATE.hidden = new Set(); STATE.heroKey = null; STATE.artOnly = false; STATE.artPalette = null; mediaCache = null; STATE.design = {}; STATE.pubText = {};
-    enterLandingMode(false);
-    await finish(true);
-  } finally { regenBusy = false; }
+  if(regenBusy) return;
+  if(!auth || !auth.token){ STATE.afterLogin = ()=>regenerate(); openAccount(); return; }
+  if(typeof auth.balance === 'number' && auth.balance < 50){ openInsuffModal(auth.balance, 50); return; }
+  confirmSpend('Создать лендинг заново?', 'Одна генерация стоит 50 алмазов — они спишутся сразу. Продолжить?', async ()=>{
+    if(regenBusy) return; regenBusy = true;
+    try{
+      const ok = await chargeGeneration(); if(!ok) return; // недостаточно алмазов — остаёмся на месте
+      STATE.editing = false; STATE.view = 'landing'; STATE.hidden = new Set(); STATE.heroKey = null; STATE.artOnly = false; STATE.artPalette = null; mediaCache = null; STATE.design = {}; STATE.pubText = {};
+      enterLandingMode(false);
+      await finish(true);
+    } finally { regenBusy = false; }
+  });
 }
 function switchView(id){
   if(STATE.view===id && !STATE.editing) return;
@@ -4086,7 +4093,7 @@ function updateSideAccountUI(){
     if(d) d.innerHTML = `<span class="wa">${ava}</span><span class="wt"><b>${esc(u.first_name || u.username || 'Профиль')}</b><small>💎 ${esc(bal)} алмазов</small></span>`;
     if(m) m.innerHTML = `<span class="wi ws-acc-ava">${ava}</span><span class="wt">💎 ${esc(bal)}</span>`;
   } else {
-    if(d) d.innerHTML = `<span class="wa" style="background:var(--lp-soft);color:var(--lp-muted)">${ic('send', 14)}</span><span class="wt"><b>Войти</b><small>125 алмазов на старте</small></span>`;
+    if(d) d.innerHTML = `<span class="wa" style="background:var(--lp-soft);color:var(--lp-muted)">${ic('send', 14)}</span><span class="wt"><b>Войти</b><small>999 алмазов на старте</small></span>`;
     if(m) m.innerHTML = `<span class="wi">${ic('send', 14)}</span><span class="wt">Войти</span>`;
   }
 }
@@ -4124,7 +4131,18 @@ function openAccount(){
   openModalShell(`<div class="modal-bg" id="modalBg" data-mc></div><div class="modal-card"><h3>Аккаунт</h3><div id="accBody"><p class="hint">Загрузка…</p></div><div class="modal-actions"><button class="btn btn-line" data-mc>Закрыть</button></div></div>`);
   renderAccBody();
 }
-// ---------- АЛМАЗЫ: 125 на старте, 50 за генерацию ----------
+// ---------- АЛМАЗЫ: 999 на старте, 50 за генерацию ----------
+function confirmSpend(title, text, onYes){
+  const bal = (typeof auth.balance === 'number') ? auth.balance : null;
+  const m = openModalShell(`<div class="modal-bg" id="modalBg" data-mc></div><div class="modal-card">
+    <span class="lp-kicker" style="color:var(--acc)">Алмазы</span>
+    <h3 style="margin-top:8px">${esc(title)}</h3>
+    <p>${esc(text)}</p>
+    <div class="acc-bal"><span>💎</span><b>50</b><small>будет списано${bal !== null ? ' · баланс ' + esc(bal) : ''}</small></div>
+    <div class="modal-actions"><button class="btn btn-line" data-mc>Отмена</button><button class="btn btn-acc" id="spendYes" type="button">Да, продолжить</button></div>
+  </div>`);
+  m.querySelector('#spendYes').onclick = ()=>{ closeModal(); if(typeof onYes === 'function') setTimeout(onYes, 70); };
+}
 async function chargeGeneration(){
   if(!auth || !auth.token){ return false; }
   try{
@@ -4175,7 +4193,7 @@ function renderAccBody(){
       <div class="acc-bal"><span>💎</span><b>${typeof auth.balance === 'number' ? esc(auth.balance) : '—'}</b><small>алмазов · генерация — 50</small>${auth.isAdmin ? '<button class="ds-copy" id="accTopup" type="button">+50 (админ)</button>' : ''}</div>
       ${auth.isAdmin ? '<div class="acc-badge">Администратор — видит все генерации</div>' : ''}
       <div class="acc-actions"><button class="btn btn-acc" id="accMy" type="button">Мои генерации</button>${auth.isAdmin ? '<button class="btn btn-line" id="accAll" type="button">Все генерации</button>' : ''}<button class="btn btn-line" id="accLogout" type="button">Выйти</button></div>
-      <p class="hint" style="margin-top:12px">Каждая новая генерация стоит 50 алмазов и сохраняется в истории. При первом входе начисляется 125 алмазов.${auth.isAdmin ? ' Администратор может начислять алмазы кнопкой «+50 (админ)».' : ''}</p>`;
+      <p class="hint" style="margin-top:12px">Каждая новая генерация стоит 50 алмазов и сохраняется в истории. При первом входе начисляется 999 алмазов.${auth.isAdmin ? ' Администратор может начислять алмазы кнопкой «+50 (админ)».' : ''}</p>`;
     const topBtn = box.querySelector('#accTopup'); if(topBtn) topBtn.onclick = ()=>adminTopup(50, renderAccBody);
     box.querySelector('#copyId').onclick = async ()=>{ try{ await navigator.clipboard.writeText(String(u.id)); showDsToast('ID скопирован'); }catch(e){} };
     box.querySelector('#accMy').onclick = ()=>openHistory('my');
@@ -4183,7 +4201,7 @@ function renderAccBody(){
     box.querySelector('#accLogout').onclick = ()=>{ auth = null; saveAuthSession(); renderAccBtn(); closeModal(); showDsToast('Вы вышли из аккаунта'); };
     return;
   }
-  box.innerHTML = `<p>Войдите через Telegram — вы получите <b>125 алмазов</b> на старте (одна генерация стоит 50 алмазов). История генераций и баланс привязаны к аккаунту.</p><div id="tgLoginBox" class="tg-login-box"></div>`;
+  box.innerHTML = `<p>Войдите через Telegram — вы получите <b>999 алмазов</b> на старте (одна генерация стоит 50 алмазов). История генераций и баланс привязаны к аккаунту.</p><div id="tgLoginBox" class="tg-login-box"></div>`;
   if(IN_TG){ box.querySelector('#tgLoginBox').innerHTML = '<button class="btn btn-acc" id="tgRetry" type="button">Войти через Telegram</button>'; box.querySelector('#tgRetry').onclick = async ()=>{ await refreshAuth(); renderAccBody(); }; return; }
   loadTgLoginWidget();
 }

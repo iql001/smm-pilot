@@ -31,7 +31,7 @@ const MAX_BODY = 4 * 1024 * 1024;
 const MAX_TOKENS = 24000;
 const SESSION_TTL = 60 * 24 * 3600;     // 30 дней
 const AUTH_MAX_AGE = 7 * 24 * 3600;     // 7 дней для данных входа
-const START_BALANCE = 125;              // алмазов при первом входе
+const START_BALANCE = 999;              // алмазов при первом входе (пока всем 999)
 const GENERATION_COST = 50;             // стоимость одной генерации
 
 const enc = new TextEncoder();
