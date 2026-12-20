@@ -971,7 +971,7 @@
    ========================================================================= */
 window.SMM_CONFIG = window.SMM_CONFIG || {
   deepseekKey: '',                          // ключ НЕ вшиваем в публичный код — он вводится в настройках (⚙) или хранится на сервере-прокси
-  deepseekProxy: '',                        // ← URL прокси (Cloudflare Worker), например https://smm-pilot-ai.xxx.workers.dev — тогда ключ пользователю не нужен
+  deepseekProxy: 'https://smm-pilot-ai.sona-77-inbox.workers.dev', // ← прокси Cloudflare Worker: ключ DeepSeek хранится в секрете воркера, пользователю ключ не нужен
   deepseekBase: 'https://api.deepseek.com', // ← или свой прокси, совместимый с OpenAI API
   deepseekModel: 'deepseek-flash',
   reasoningEffort: 'high'                   // уровень мышления: low / high / max

@@ -8,6 +8,11 @@
 [`iql001/smm-pilot`](https://github.com/iql001/smm-pilot). Обновление: закоммитить и
 `git push` в ветку `main`; Pages пересобирается автоматически.
 
+**DeepSeek онлайн:** ключ в коде не хранится. Запросы идут через прокси Cloudflare Worker
+`https://smm-pilot-ai.sona-77-inbox.workers.dev` (прописан в `window.SMM_CONFIG.deepseekProxy`),
+ключ лежит в секрете воркера `DEEPSEEK_API_KEY`. Поэтому генерация работает у всех
+посетителей сразу, без ввода ключа. Код воркера — в `cloudflare-worker/worker.js`.
+
 **Превью:** [`preview/desktop-hero.png`](./preview/desktop-hero.png) · [`preview/mobile-hero.png`](./preview/mobile-hero.png) · [`preview/telegram-design.png`](./preview/telegram-design.png) · [`preview/instagram.png`](./preview/instagram.png) · [`preview/editor.png`](./preview/editor.png) · [`preview/desktop-gallery.png`](./preview/desktop-gallery.png)
 
 Сделано по `../agent-playbook/LANDING_PLAYBOOK.md`: локальные шрифты, доступность модалок,
