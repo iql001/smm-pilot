@@ -3261,7 +3261,7 @@ function renderLanding(){
   if(STATE.view !== 'landing'){
     FX.stop();
     if(lpRevealIO){ lpRevealIO.disconnect(); lpRevealIO = null; }
-    lp.innerHTML = side + `<div class="ws-content"><div class="social-view" data-platform="${esc(STATE.view)}"><div class="sv-tools"><button class="btn btn-line" id="svRegen" type="button">✦ Сгенерировать заново</button><button class="btn btn-line" id="svEdit" type="button">✎ Редактировать</button></div>${designPanelHtml(STATE.view)}${renderSocial(STATE.view)}</div></div>`;
+    lp.innerHTML = side + `<div class="ws-content"><div class="social-view" data-platform="${esc(STATE.view)}"><div class="sv-tools"><button class="btn btn-line" id="svRegen" type="button">✦ Сгенерировать заново</button><button class="btn btn-line" id="svEdit" type="button">✎ Редактировать</button></div>${renderSocial(STATE.view)}${designPanelHtml(STATE.view)}</div></div>`;
     bindSide();
     bindDesign(STATE.view);
     lp.scrollTop = 0;
