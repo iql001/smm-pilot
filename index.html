@@ -980,8 +980,8 @@
    Без ключа приложение работает на демо-текстах, фото всё равно подбираются.
    ========================================================================= */
 window.SMM_CONFIG = window.SMM_CONFIG || {
-  deepseekKey: '',                          // ключ НЕ вшиваем в публичный код — он вводится в настройках (⚙) или хранится на сервере-прокси
-  deepseekProxy: 'https://smm-pilot-ai.sona-77-inbox.workers.dev', // ← прокси Cloudflare Worker: ключ DeepSeek хранится в секрете воркера, пользователю ключ не нужен
+  deepseekKey: '',                          // ключ в публичном коде не хранится
+  deepseekProxy: 'https://smm-pilot-ai.sona-77-inbox.workers.dev', // прокси Cloudflare Worker: ключ DeepSeek хранится в секрете воркера
   deepseekBase: 'https://api.deepseek.com', // ← или свой прокси, совместимый с OpenAI API
   deepseekModel: 'deepseek-flash',
   reasoningEffort: 'high'                   // уровень мышления: low / high / max
@@ -3738,19 +3738,6 @@ function openSettings(section, hint){
       <h3>Настройки</h3>
       ${hint?`<div class="modal-hint">${esc(hint)}</div>`:''}
       <div class="set-sec">
-        <div class="set-title">DeepSeek — тексты, стратегия и отбор фото</div>
-        <p>Если указан URL прокси (Cloudflare Worker), ключ вводить не нужно: запросы идут через него, а ключ хранится на сервере. Без прокси впишите свой ключ DeepSeek — он останется только в этом браузере. Без ключа и прокси приложение работает в демо-режиме (тексты по шаблонам, фото из Wikimedia Commons без ИИ-отбора).</p>
-        <label>URL прокси (Cloudflare Worker) — необязательно</label>
-        <input type="text" id="setDeepProxy" placeholder="https://smm-pilot-ai.xxx.workers.dev" value="${esc(aiCfg.proxyUrl||EMBED.deepseekProxy||'')}" autocomplete="off">
-        <label>API-ключ DeepSeek (если нет прокси)</label>
-        <input type="password" id="setDeepKey" placeholder="sk-…" value="${esc(aiCfg.key||'')}" autocomplete="off">
-        <label>Модель</label>
-        <select id="setDeepModel" style="width:100%;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:#fff;font-size:15px;color:var(--ink)">
-          <option value="" ${!aiCfg.model?'selected':''}>deepseek-flash (по умолчанию)</option>
-          <option value="deepseek-v4-pro" ${aiCfg.model==='deepseek-v4-pro'?'selected':''}>deepseek-v4-pro</option>
-        </select>
-      </div>
-      <div class="set-sec">
         <div class="set-title">Оформление аккаунтов через API</div>
         <p>Telegram: бот от @BotFather — администратор канала с правами публикации и изменения информации (оформление и публикация постов). ВКонтакте: токен с правами groups, wall, photos (оформление и публикация на стене). Instagram: токен Graph API бизнес-аккаунта — публикация фото-постов (аватар и био меняются вручную). TikTok: публикация видео напрямую из браузера недоступна. Ключи хранятся только в этом браузере.</p>
         <label>Telegram: токен бота</label>
@@ -3778,10 +3765,6 @@ function openSettings(section, hint){
       <div class="modal-actions"><button class="btn btn-line" id="modalCancel" data-mc>Отмена</button><button class="btn btn-acc" id="modalSave">Сохранить</button></div>
     </div>`);
   m.querySelector('#modalSave').onclick = ()=>{
-    aiCfg.proxyUrl = m.querySelector('#setDeepProxy').value.trim();
-    aiCfg.key = m.querySelector('#setDeepKey').value.trim();
-    aiCfg.model = m.querySelector('#setDeepModel').value;
-    saveAiCfg();
     photoCfg.pexelsKey = m.querySelector('#setPexels').value.trim();
     photoCfg.openverseToken = m.querySelector('#setOpenverse').value.trim();
     apiCfg.tgToken = m.querySelector('#setTgToken').value.trim();
