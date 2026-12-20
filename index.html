@@ -959,7 +959,6 @@
       <div class="logo"><span class="mark" id="topLogo"></span><span class="brandtxt"><span class="bt">SMM</span><span class="bn">Пилот</span></span></div>
       <div class="top-right">
         <span class="step-chip" id="topStep"></span>
-        <button class="icon-btn" id="settingsBtn" title="Настройки фотостоков" aria-label="Настройки">⚙</button>
       </div>
     </div>
   </header>
@@ -1388,6 +1387,33 @@ function pickPalette(avoid){
   store.set('smm_last_palette', p.id);
   return p.id;
 }
+// Подбор палитры по смыслу темы (эвристика для демо-режима и запасной путь; в живом режиме палитру выбирает DeepSeek)
+const TOPIC_PALETTES = [
+  { re:/фитнес|спорт|трениров|зал\b|йог|зож|витамин|нутриц|протеин|fitline|wellness|fitness|gym|sport|спортивн|бег\b|марафон|похуден/i, ids:['mint','forest','aurora','lemon','lava'] },
+  { re:/кофе|кофейн|кафе|пекарн|десерт|ресторан|кухн|пицц|суши|бургер|еда\b|food|coffee|cafe|bakery|restaurant/i, ids:['paper','sunset','coral','gold'] },
+  { re:/фильм|кино|сериал|мультфильм|movie|film|cinema|театр/i, ids:['gold','midnight','cosmos','sunset','lava'] },
+  { re:/психолог|отношен|терап|осознан|медитац|mental|psycholog/i, ids:['lavender','rose','mint','forest'] },
+  { re:/красот|маникюр|макияж|парикмах|бьюти|космет|мода|одежд|стил|beauty|fashion/i, ids:['rose','lavender','candy','coral'] },
+  { re:/авто|машин|импорт|логист|грузоперевоз|b2b|юрист|бухгалт|финанс|банк|страхов|недвижим|строит|завод|производств/i, ids:['blueprint','steel','midnight','gold'] },
+  { re:/путеш|туризм|отел|отдых|природ|эко\b|сад\b|цвет|растен|дача|travel|tour|hotel|nature/i, ids:['forest','mint','lemon','sunset'] },
+  { re:/технолог|айти|программ|сайт|приложен|стартап|digital|tech|software|разработ/i, ids:['aurora','blueprint','midnight','cosmos'] },
+  { re:/музык|концерт|вечеринк|клуб|бар\b|ночн|music|concert|party|event/i, ids:['candy','cosmos','sunset','lava'] },
+  { re:/обучен|школ|курс|урок|образован|дет[ия]|игр|творч|рисован|хобби|education|school|course/i, ids:['lemon','lavender','mint','coral'] },
+  { re:/премиум|luxury|элитн|ювелир|золот|premium/i, ids:['gold','midnight','cosmos','rose'] },
+];
+function pickPaletteByTopic(brief){
+  const a = STATE.ans || {};
+  const hay = [a.niche, a.keywords, a.company, a.personal_who, a.audience, brief&&brief.niche, brief&&brief.eyebrow, brief&&brief.tagline].filter(Boolean).join(' ');
+  const match = TOPIC_PALETTES.find(p=>{ try{ return p.re.test(hay); }catch(e){ return false; } });
+  const allIds = PALETTES.map(p=>p.id);
+  let pool = match ? match.ids.filter(id=>allIds.includes(id)) : ['paper','sunset','mint','blueprint','lavender','coral','aurora'];
+  if(!pool.length) pool = ['paper','sunset','mint','blueprint'];
+  const last = store.get('smm_last_palette','');
+  const varied = pool.filter(id=>id!==last);
+  const pick = (varied.length ? varied : pool)[Math.floor(Math.random()*(varied.length ? varied.length : pool.length))];
+  store.set('smm_last_palette', pick);
+  return pick;
+}
 
 function demoBrief(){
   const isBiz = STATE.ans.kind !== 'personal';
@@ -1582,7 +1608,7 @@ function demoBrief(){
 
   return {
     kind: STATE.ans.kind||'business', name, niche, nicheS, tagline, eyebrow, heroTitle, heroLead, heroNote,
-    ctaPrimary: cta, ctaSecondary: 'Узнать больше', palette: pickPalette(), tone, goal,
+    ctaPrimary: cta, ctaSecondary: 'Узнать больше', palette: pickPaletteByTopic(STATE.ans), tone, goal,
     aboutTitle, aboutText, values, manifesto, marquee,
     benefitsTitle, benefitsLead, benefits,
     offersTitle, offersLead, offers,
@@ -1663,16 +1689,17 @@ async function makeBrief(){
 - stats — 4 показателя {n (короткий символ/число до 6 знаков), l (подпись 20–40 символов)}. Не выдумывай точные достижения — лучше смыслы («24/7», «100%», «11»).
 - closingTitle, closingText (150–240 символов), closingKicker, floatingTitle (2–3 слова), floatingNote (3–6 слов), heroNote (короткая строка доверия через «·»), eyebrow (надзаголовок до 44 символов), tagline (слоган до 60 символов), ctaPrimary (кнопка, 2–3 слова), ctaSecondary (2 слова).
 - ${PALETTE_GUIDE}
-- В прошлый раз использовалась палитра "${prevPal || 'paper'}". Выбери палитру, которая подходит настроению проекта И отличается от прошлой: "${prevPal || 'paper'}".
+- Палитру подбирай осознанно: сначала проанализируй тему, нишу, аудиторию и тон и выбери ту, что лучше всего передаёт настроение и характер бренда. Ориентиры: спорт, здоровье, питание, витамины, фитнес → "mint", "forest", "aurora", "lemon"; кофейни, еда, уютные услуги, ремёсла → "paper", "sunset", "coral", "gold"; кино, музыка, вечерние события, премиум → "gold", "midnight", "cosmos", "sunset", "lava"; бизнес, логистика, импорт, юристы, финансы, технологии → "blueprint", "steel", "midnight", "aurora", "cosmos"; красота, мода, психология, творчество, блоги → "rose", "lavender", "candy", "coral"; природа, путешествия, экология → "forest", "mint", "lemon". Это ориентир, а не жёсткое правило: важнее смысл и настроение.
+- Если несколько палитр подходят одинаково хорошо, выбери ту, что отличается от прошлой ("${prevPal || 'paper'}"), чтобы лендинги не повторялись.
 
 Верни JSON строго такой структуры:
 {"palette":"","eyebrow":"","heroTitle":"","heroLead":"","heroNote":"","ctaPrimary":"","ctaSecondary":"","tagline":"","floatingTitle":"","floatingNote":"","aboutTitle":"","aboutText":["","",""],"values":[{"t":"","d":""}],"manifesto":{"kicker":"Наш манифест","text":""},"marquee":[""],"benefitsTitle":"","benefitsLead":"","benefits":[{"ico":"","t":"","d":""}],"offersTitle":"","offersLead":"","offers":[{"name":"","desc":"","points":["","","",""],"note":"","btn":""}],"stepsTitle":"","steps":[{"t":"","d":""}],"audienceTitle":"","audienceLead":"","audienceList":[""],"principlesTitle":"","principles":[{"t":"","d":""}],"galleryTitle":"","galleryLead":"","postsTitle":"","postsLead":"","posts":[{"platform":"","format":"","title":"","idea":"","cta":""}],"faqTitle":"","faq":[{"q":"","a":""}],"stats":[{"n":"","l":""}],"closingKicker":"","closingTitle":"","closingText":""}`;
     const usr = 'Ответы брифинга: '+JSON.stringify(STATE.ans);
     const raw = parseJSON(await askDeepSeek([{role:'system',content:sys},{role:'user',content:usr}], {json:true, maxTokens:20000}));
     const out = normalizeBrief(raw, demo);
-    // палитра всегда новая: если модель повторила прошлую или вернула неизвестную — выбираем случайную другую
-    if(!PALETTES.find(p=>p.id===raw?.palette) || raw.palette===prevPal) out.palette = pickPalette(prevPal);
-    else store.set('smm_last_palette', out.palette);
+    // палитру выбрал DeepSeek по теме; если вернул неизвестную — подбираем эвристикой по теме
+    if(PALETTES.find(p=>p.id===raw?.palette)) store.set('smm_last_palette', out.palette);
+    else out.palette = pickPaletteByTopic(out);
     return out;
   }catch(e){
     console.warn('DeepSeek недоступен, используем демо-тексты:', e);
@@ -3780,7 +3807,7 @@ function openSettings(section, hint){
 }
 
 // ======================= ЗАПУСК =======================
-$('#settingsBtn').onclick = ()=>openSettings();
+// Шестерёнки в шапке нет: настройки API открываются из блока «Оформление аккаунта» при первом действии без ключей
 $('#topLogo').innerHTML = logoMark();
 // ======================= TELEGRAM MINI APP =======================
 const TG = (()=>{ try{ return (window.Telegram && window.Telegram.WebApp) || null; }catch(e){ return null; } })();
