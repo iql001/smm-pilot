@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#F4F0E8">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <title>SMM-пилот — лендинг и контент за пару минут</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23FF7B3A'/%3E%3Cstop offset='1' stop-color='%23F2A229'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='19' fill='url(%23g)'/%3E%3Cpath d='M45 19c-3.4-4.2-8.2-6-13.6-6-8 0-13.9 4.6-13.9 10.6 0 13.8 27.6 7.2 27.6 18.8 0 5.8-6 10.2-14 10.2-6 0-11.4-2.2-15-7' fill='none' stroke='%23fff' stroke-width='7.2' stroke-linecap='round'/%3E%3Ccircle cx='49' cy='47' r='4.2' fill='%23fff' opacity='.9'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23FF7B3A'/%3E%3Cstop offset='1' stop-color='%23F2A229'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='19' fill='url(%23g)'/%3E%3Cpath d='M45 19c-3.4-4.2-8.2-6-13.6-6-8 0-13.9 4.6-13.9 10.6 0 13.8 27.6 7.2 27.6 18.8 0 5.8-6 10.2-14 10.2-6 0-11.4-2.2-15-7' fill='none' stroke='%23fff' stroke-width='7.2' stroke-linecap='round'/%3E%3Ccircle cx='49' cy='47' r='4.2' fill='%23fff' opacity='.9'/%3E%3C/svg%3E">
@@ -24,6 +25,10 @@
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html{scroll-behavior:smooth}
+  html,body{overscroll-behavior-y:none}
+  body.is-telegram .top{padding-top:env(safe-area-inset-top,0px)}
+  .tg-back{display:none;border:none;background:none;color:var(--lp-muted);font-size:14px;font-weight:600;padding:4px 6px;border-radius:8px;margin-right:4px}
+  body.is-telegram .tg-back{display:inline-flex;align-items:center}
   body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.55 var(--sans);
     background:
       radial-gradient(900px 520px at 88% -8%, rgba(243,163,43,.22), transparent 62%),
@@ -1147,6 +1152,7 @@ function enterLandingMode(on){
     try{ FX.stop(); }catch(e){}
     if(lpRevealIO){ lpRevealIO.disconnect(); lpRevealIO = null; }
     STATE.view = 'landing';
+    tgSetColors('#F4F0E8');
   }
 }
 function restartFlow(){
@@ -2291,6 +2297,7 @@ function applyPalette(id){
   STATE.fxKind = p.fx || 'wind';
   const meta = document.querySelector('meta[name="theme-color"]');
   if(meta) meta.setAttribute('content', p.bg);
+  if(document.body.classList.contains('in-landing')) tgSetColors(p.bg);
   FX.setKind(p.fx || 'wind', p);
 }
 
@@ -2702,12 +2709,26 @@ function svgToPngBlob(svg, w, h){
     img.src = svgData(svg);
   });
 }
-async function downloadSvgAsPng(svg, filename, w, h){
-  const blob = await svgToPngBlob(svg, w, h);
+async function saveBlobFile(blob, filename){
+  // В Telegram Mini App обычное скачивание из WebView может блокироваться — предлагаем «Поделиться/Сохранить»
+  try{
+    if(TG && TG.platform && TG.platform !== 'unknown' && navigator.canShare && typeof File !== 'undefined'){
+      const file = new File([blob], filename, { type: blob.type || 'image/png' });
+      if(navigator.canShare({ files: [file] })){
+        await navigator.share({ files: [file], title: filename });
+        return true;
+      }
+    }
+  }catch(e){ if(e && e.name === 'AbortError') return false; }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href = url; a.download = filename; a.rel='noopener';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url), 5000);
+  return true;
+}
+async function downloadSvgAsPng(svg, filename, w, h){
+  const blob = await svgToPngBlob(svg, w, h);
+  await saveBlobFile(blob, filename);
   return true;
 }
 
@@ -3773,6 +3794,28 @@ function openSettings(section, hint){
 // ======================= ЗАПУСК =======================
 $('#settingsBtn').onclick = ()=>openSettings();
 $('#topLogo').innerHTML = logoMark();
+// ======================= TELEGRAM MINI APP =======================
+const TG = (()=>{ try{ return (window.Telegram && window.Telegram.WebApp) || null; }catch(e){ return null; } })();
+function tgSetColors(bg){
+  try{
+    if(!TG) return;
+    if(TG.setHeaderColor) TG.setHeaderColor(bg);
+    if(TG.setBackgroundColor) TG.setBackgroundColor(bg);
+  }catch(e){}
+}
+function initTelegram(){
+  if(!TG) return;
+  try{
+    if(TG.ready) TG.ready();
+    if(TG.expand) TG.expand();
+    if(TG.disableVerticalSwipes) TG.disableVerticalSwipes();
+    if(TG.enableClosingConfirmation) TG.enableClosingConfirmation();
+    document.body.classList.add('is-telegram');
+    tgSetColors('#F4F0E8');
+  }catch(e){ console.warn('Telegram WebApp init:', e); }
+}
+initTelegram();
+
 renderIntro();
 </script>
 </body>
