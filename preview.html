@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SMM-пилот — опрос через DeepSeek</title>
+<style>
+  :root{--bg:#0f1115;--card:#171a21;--card2:#1e222b;--line:#2a2f3a;--txt:#eef1f6;--mut:#8b93a3;--acc:#5b8cff;--acc2:#7c5cff;--ok:#2ecc71;--warn:#ffb020}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,#1c2540 0%,var(--bg) 60%);color:var(--txt);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+  .wrap{max-width:760px;margin:0 auto;padding:24px 16px 64px}
+  .brand{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+  .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;font-weight:800}
+  .brand b{font-size:18px}.brand small{color:var(--mut);display:block;font-weight:400;font-size:12px;margin-top:-2px}
+  .mode{font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mut);margin-left:auto}
+  .mode.real{color:var(--ok);border-color:#2ecc7155}
+  .bar{height:4px;background:var(--line);border-radius:99px;overflow:hidden;margin-bottom:18px}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .35s}
+  .chat{display:flex;flex-direction:column;gap:12px}
+  .msg{max-width:88%;padding:12px 14px;border-radius:16px;animation:in .3s ease}
+  @keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .bot{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:6px}
+  .user{align-self:flex-end;background:linear-gradient(135deg,#3a5fd9,#5c45d6);border-bottom-right-radius:6px;white-space:pre-wrap}
+  .bot .who{font-size:11px;color:var(--mut);margin-bottom:4px;letter-spacing:.3px}
+  .dots{display:inline-flex;gap:4px;padding:4px 2px}
+  .dots i{width:6px;height:6px;border-radius:50%;background:var(--mut);animation:bl 1s infinite}
+  .dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+  @keyframes bl{0%,80%,100%{opacity:.25}40%{opacity:1}}
+  .panel{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;animation:in .3s ease}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--txt);font:inherit;cursor:pointer;transition:.15s}
+  .chip:hover{border-color:var(--acc);transform:translateY(-1px)}
+  .chip.on{background:#24345f;border-color:var(--acc)}
+  .chip .sub{display:block;font-size:11px;color:var(--mut)}
+  .opts{display:flex;flex-direction:column;gap:8px}
+  .opt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card2);cursor:pointer}
+  .opt.on{border-color:var(--acc);background:#1d2947}
+  .opt input{accent-color:var(--acc);margin-top:3px}
+  .opt .sub{font-size:12px;color:var(--mut);display:block}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .row input[type=text]{flex:1;min-width:180px}
+  input[type=text],textarea{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:12px;padding:11px 12px;font:inherit;outline:none;resize:vertical}
+  input[type=text]:focus,textarea:focus{border-color:var(--acc)}
+  .hint{font-size:12px;color:var(--mut);margin-top:8px}
+  .btns{display:flex;gap:8px;margin-top:12px;justify-content:flex-end;flex-wrap:wrap}
+  .btn{padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--txt);font:inherit;cursor:pointer}
+  .btn.pri{background:linear-gradient(135deg,var(--acc),var(--acc2));border:none;font-weight:600}
+  .btn.pri:disabled{opacity:.4;cursor:not-allowed}
+  .btn.ghost{border:none;color:var(--mut)}
+  .err{color:#ff8a8a;font-size:13px;margin-top:8px}
+  .tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+  .tab{padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--mut);cursor:pointer;font:inherit;font-size:14px}
+  .tab.on{background:var(--card2);color:var(--txt);border-color:var(--acc)}
+  .brief{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;animation:in .4s ease}
+  .brief h2{margin:0 0 4px;font-size:20px}
+  .brief .lead{color:var(--mut);margin:0 0 16px}
+  .brief h3{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--acc);margin:18px 0 8px}
+  .brief ul{margin:0;padding-left:18px}.brief li{margin:4px 0}
+  .brief .kv{display:grid;grid-template-columns:140px 1fr;gap:6px 12px;font-size:14px}
+  .brief .kv span:nth-child(odd){color:var(--mut)}
+  .badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;background:#24345f;color:#a9c1ff;margin-right:4px;margin-bottom:4px}
+  pre{white-space:pre-wrap;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:12px;max-height:320px;overflow:auto}
+  .copy{margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <div class="logo">S</div>
+    <div><b>SMM-пилот</b><small>опрос перед запуском контента</small></div>
+    <span class="mode" id="mode">демо · без API</span>
+  </div>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="chat" id="chat"></div>
+  <div id="ui"></div>
+  <div id="out"></div>
+</div>
+
+<script>
+// ======================= ВОПРОСЫ =======================
+const QUESTIONS = [
+  { id:'kind', label:'Тип проекта', type:'choice', q:'Привет! Я помогу собрать план контента и первые посты для ваших соцсетей. Для начала — это личный проект или бизнес?', options:[
+    {v:'personal', l:'Личный проект', s:'эксперт, блогер, автор'},
+    {v:'business', l:'Бизнес', s:'компания, магазин, услуги'},
+  ]},
+  { id:'company', label:'Компания / бренд', type:'text', when:a=>a.kind==='business', q:'Как называется компания или бренд? Можно указать и название, и сферу — например «CoffeeLab, сеть кофеен».' },
+  { id:'personal_who', label:'Имя / блог', type:'text', when:a=>a.kind==='personal', q:'Как вас зовут или как называется ваш блог? (имя, ник, псевдоним)' },
+  { id:'niche', label:'Тематика', type:'text', q:a=>a.kind==='business'
+      ?'Чем занимается бизнес? Опишите одно-двумя предложениями: что продаёте, кому и в каком городе/стране.'
+      :'Какая тема вашего контента? О чём вы пишете и для кого?',
+    hint:'Например: «фитнес-питание для занятых людей», «психология отношений», «кофейня»' },
+  { id:'platforms', label:'Соцсети', type:'multi', q:'Где хотите вести контент? Выберите все площадки.', options:[
+    {v:'telegram', l:'Telegram', s:'канал и посты'},
+    {v:'instagram', l:'Instagram', s:'Reels, карусели, Stories'},
+    {v:'tiktok', l:'TikTok', s:'короткие видео'},
+    {v:'vk', l:'ВКонтакте', s:'сообщество и клипы'},
+  ]},
+  { id:'goal', label:'Цель', type:'choice', q:'Какая главная цель на ближайшие 2–3 месяца?', options:[
+    {v:'audience', l:'Набрать аудиторию', s:'подписчики, охваты, узнаваемость'},
+    {v:'leads', l:'Получать заявки', s:'лиды, консультации, звонки'},
+    {v:'sales', l:'Продажи', s:'прямые продажи товара/услуги'},
+    {v:'brand', l:'Укрепить бренд', s:'доверие, экспертность, имидж'},
+  ]},
+  { id:'audience', label:'Аудитория', type:'text', q:'Кто ваша аудитория? Пол, возраст, интересы, проблемы — простыми словами.', hint:'Например: «женщины 25–40, мамы в декрете, хотят энергию и порядок в питании»' },
+  { id:'tone', label:'Тон общения', type:'choice', q:'Какой тон общения вам ближе?', options:[
+    {v:'friendly', l:'Дружеский', s:'на «ты», тепло, просто'},
+    {v:'expert', l:'Экспертный', s:'спокойно, с фактами и цифрами'},
+    {v:'bold', l:'Смелый', s:'энергично, с юмором, провокационно'},
+    {v:'premium', l:'Премиальный', s:'сдержанно, элегантно, статусно'},
+  ]},
+  { id:'formats', label:'Форматы', type:'multi', q:'Какие форматы сообщений готовы делать?', options:[
+    {v:'text', l:'Текстовые посты'},
+    {v:'photo', l:'Фото + текст'},
+    {v:'video', l:'Видео / Reels / клипы'},
+    {v:'stories', l:'Stories'},
+    {v:'live', l:'Опросы и трансляции'},
+  ]},
+  { id:'frequency', label:'Частота', type:'choice', q:'Сколько времени готовы уделять публикациям?', options:[
+    {v:'low', l:'Минимум', s:'2–3 поста в неделю'},
+    {v:'mid', l:'Средне', s:'4–5 постов в неделю'},
+    {v:'high', l:'Максимум', s:'каждый день'},
+  ]},
+  { id:'topics', label:'Темы и запреты', type:'text', q:'Есть темы или рубрики, о которых обязательно нужно рассказывать? А о чём говорить нельзя?', hint:'Можно пропустить или написать одно: например «акции, кейсы клиентов; без политики»', optional:true },
+  { id:'keywords', label:'Ключевые слова', type:'text', q:'Ключевые слова для поиска: как вас ищут клиенты или подписчики?', hint:'Например: «кофейня барнаул», «фитнес дома», «бухгалтер для ИП»', optional:true },
+];
+
+// ======================= ДЕМО-ГЕНЕРАЦИЯ ПЛАНА =======================
+const PLAT_INFO = {
+  telegram:{name:'Telegram', fmt:['посты 2–3 абзаца + кнопка/опрос в конце','закреплённый пост-визитка','опрос раз в неделю'], per:'5 постов в неделю + 1 опрос'},
+  instagram:{name:'Instagram', fmt:['Reels 15–30 сек с хуком в первые 2 секунды','карусель 5–7 слайдов «проблема → решение»','Stories с опросом и ссылкой'], per:'3 Reels + 2 карусели + 3 сторис в неделю'},
+  tiktok:{name:'TikTok', fmt:['короткие видео 15–40 сек по одному тезису','тренд-форматы и ответы на вопросы','живой закадровый голос'], per:'4–5 видео в неделю'},
+  vk:{name:'ВКонтакте', fmt:['посты с фото + опросы','клипы (короткие видео)','анонсы и разборы в обсуждениях'], per:'3 поста + 2 клипа в неделю'},
+};
+const TONE = {friendly:'на «ты», тепло и просто',expert:'спокойно, с фактами и цифрами',bold:'энергично, с юмором',premium:'сдержанно, премиально'};
+const GOAL = {audience:'рост аудитории и охватов',leads:'заявки и консультации',sales:'продажи',brand:'усиление бренда и доверия'};
+const FREQ = {low:'лёгкий режим',mid:'средний режим',high:'максимальный режим'};
+
+function demoPlan(a){
+  const name = a.kind==='business' ? (a.company||'Бизнес') : (a.personal_who||'Личный блог');
+  const niche = a.niche || 'ваша тема';
+  const plats = (a.platforms||[]).length ? a.platforms : ['telegram'];
+  const goal = GOAL[a.goal]||'рост'; const tone = TONE[a.tone]||'дружеский';
+  return {
+    summary:`${name} — ${a.kind==='business'?'бизнес':'личный блог'} в нише «${niche}». Цель: ${goal}. Тон: ${tone}.`,
+    positioning: a.kind==='business'
+      ? `«${name}» — понятный эксперт в нише «${niche}»: показываем продукт изнутри, отвечаем на частые вопросы и ведём подписчика к заявке.`
+      : `«${name}» — авторский блог о ${niche}: личный голос, практичные советы и вовлекающий диалог с аудиторией.`,
+    audience: a.audience || 'уточняется',
+    goal,
+    pillars: [
+      {t:'Экспертность', d:`полезные разборы и советы по теме «${niche}»`},
+      {t:'За кадром', d: a.kind==='business'?'процесс, команда, как мы работаем':'личные истории и путь'},
+      {t:'Социальные доказательства', d: a.kind==='business'?'отзывы, кейсы, цифры':'ответы на вопросы и результаты'},
+      {t:'Вовлечение', d:'вопросы, опросы, разбор частых мифов'},
+      {t:'Оффер / призыв', d: a.goal==='sales'||a.goal==='leads'?'мягкая продажа в каждом 3–4 посте':'легкий призыв подписаться/обсудить'},
+    ],
+    platforms: plats.map(p=>({key:p, ...PLAT_INFO[p]})),
+    firstPosts: plats.slice(0,2).map(p=>{
+      const n = PLAT_INFO[p].name;
+      return {platform:n, title:`Пост-знакомство «${name}»`, idea:`Показать, что вы за человек/компания и зачем подписываться. Хук: «Если вы недавно здесь — коротко, о чём этот ${a.kind==='business'?'аккаунт бренда':'блог'}».`, cta: a.goal==='sales'?'Оставьте заявку в сообщении':'Подпишитесь, чтобы не пропустить разборы'};
+    }),
+    schedule: FREQ[a.frequency]||'средний режим',
+    next: 'Заполните брифинг, затем можно перейти к генерации первых постов и контент-плана на 2 недели.',
+  };
+}
+
+// ======================= СОСТОЯНИЕ И ЛОГИКА =======================
+const chat = document.getElementById('chat');
+const ui = document.getElementById('ui');
+const out = document.getElementById('out');
+const bar = document.getElementById('bar');
+const ans = {};
+let idx = 0, busy = false, useApi = true;
+
+const KEY = 'smm_bot_token';
+function token(){ return localStorage.getItem(KEY)||''; }
+
+async function askDeepSeek(messages, jsonMode=false){
+  const t = token();
+  if(!t) throw new Error('нет токена');
+  const r = await fetch('https://api.deepseek.com/chat/completions',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','Authorization':'Bearer '+t},
+    body:JSON.stringify({
+      model:'deepseek-chat',
+      messages,
+      temperature: jsonMode?0.4:0.8,
+      response_format: jsonMode?{type:'json_object'}:undefined,
+    })
+  });
+  if(!r.ok) throw new Error('DeepSeek API: '+r.status+' '+(await r.text()).slice(0,200));
+  const d = await r.json();
+  return d.choices?.[0]?.message?.content||'';
+}
+
+function el(tag, cls, html){ const e=document.createElement(tag); if(cls)e.className=cls; if(html!=null)e.innerHTML=html; return e; }
+function esc(s){ return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function scrollBottom(){ setTimeout(()=>window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'}),40); }
+
+function botBubble(text){
+  const m = el('div','msg bot',`<div class="who">DeepSeek</div><div class="body">${esc(text)}</div>`);
+  chat.appendChild(m); scrollBottom(); return m;
+}
+function typingBubble(){
+  const m = el('div','msg bot','<span class="dots"><i></i><i></i><i></i></span>');
+  chat.appendChild(m); scrollBottom(); return m;
+}
+function userBubble(text){
+  chat.appendChild(el('div','msg user',esc(text))); scrollBottom();
+}
+function progress(){ const done = Math.min(idx,QUESTIONS.length); bar.style.width = (done/QUESTIONS.length*100)+'%'; }
+
+function nextQuestion(){
+  while(idx<QUESTIONS.length && QUESTIONS[idx].when && !QUESTIONS[idx].when(ans)) idx++;
+  if(idx>=QUESTIONS.length){ finish(); return; }
+  const q = QUESTIONS[idx];
+  const questionText = typeof q.q==='function' ? q.q(ans) : q.q;
+  ui.innerHTML='';
+  const p = el('div','panel');
+  let title = questionText;
+  if(useApi && token()){
+    // пробуем «оживить» вопрос через DeepSeek с учётом ответов; при ошибке — базовый текст
+    title = questionText;
+    const m = typingBubble();
+    const textPromise = askDeepSeek([
+      {role:'system',content:'Ты — SMM-стратег по имени DeepSeek. Задаёшь вопросы по одному, коротко (1–2 предложения), дружелюбно, на русском. Не задавай нумерованных списков и не дублируй смысл. Верни только текст вопроса.'},
+      ...convoHistory(),
+      {role:'user',content:`Следующий вопрос по смыслу: «${questionText}». Переформулируй его естественно как продолжение диалога.`}
+    ]).then(t=>{ m.querySelector('.body').textContent = t; }).catch(()=>{ m.querySelector('.body').textContent = questionText; });
+    ui.appendChild(p);
+    renderPanel(q, p, questionText);
+    if(q.type==='text'){ textPromise.then(()=>{ const ta=p.querySelector('textarea'); if(ta) ta.focus(); }); }
+    return;
+  }
+  botBubble(questionText); ui.appendChild(p); renderPanel(q, p, questionText);
+}
+
+function convoHistory(){
+  const h = [{role:'user',content:QUESTIONS[0].q}];
+  for(const q of QUESTIONS.slice(0,idx)){
+    const val = ans[q.id];
+    if(val==null) continue;
+    const qt = typeof q.q==='function'?q.q(ans):q.q;
+    h.push({role:'assistant',content:qt});
+    const txt = Array.isArray(val)? val.map(v=> q.options?.find(o=>o.v===v)?.l||v).join(', ') : (q.options?.find(o=>o.v===val)?.l||val);
+    h.push({role:'user',content:txt});
+  }
+  return h;
+}
+
+function renderPanel(q, p, questionText){
+  const saveVal = (val, label)=>{
+    ans[q.id]=val; userBubble(label); idx++; progress(); ui.innerHTML=''; nextQuestion();
+  };
+  if(q.type==='choice'){
+    const box = el('div','chips');
+    q.options.forEach(o=>{
+      const b = el('button','chip',`${esc(o.l)}${o.s?`<span class="sub">${esc(o.s)}</span>`:''}`);
+      b.onclick=()=>saveVal(o.v,o.l); box.appendChild(b);
+    });
+    p.appendChild(box);
+  } else if(q.type==='multi'){
+    const box = el('div','chips'); const sel=new Set();
+    q.options.forEach(o=>{
+      const b = el('button','chip',esc(o.l));
+      b.onclick=()=>{ if(sel.has(o.v)){sel.delete(o.v);b.classList.remove('on');} else {sel.add(o.v);b.classList.add('on');} };
+      box.appendChild(b);
+    });
+    p.appendChild(box);
+    const btns = el('div','btns');
+    btns.appendChild(el('button','btn pri','Дальше')).onclick=()=>{
+      if(!sel.size){ showErr(p,'Выберите хотя бы одну площадку'); return; }
+      const arr=[...sel]; saveVal(arr, arr.map(v=>q.options.find(o=>o.v===v).l).join(', '));
+    };
+    p.appendChild(btns);
+  } else if(q.type==='text'){
+    const ta = el('textarea'); ta.rows = 2; ta.placeholder = q.hint||'Введите ответ…';
+    p.appendChild(ta);
+    const hint = el('div','hint',''); p.appendChild(hint);
+    const btns = el('div','btns');
+    const skip = el('button','btn ghost','Пропустить');
+    const ok = el('button','btn pri','Ответить');
+    ok.onclick=()=>{
+      const v=ta.value.trim();
+      if(!v && !q.optional && !q.hint){ return saveVal('', ''); }
+      if(!v){ if(q.optional){ ans[q.id]=''; userBubble('—'); idx++; progress(); ui.innerHTML=''; nextQuestion(); return;} showErr(p,'Напишите пару слов — мне это нужно для плана'); return; }
+      saveVal(v, v);
+    };
+    skip.onclick=()=>{ ans[q.id]=''; userBubble('—'); idx++; progress(); ui.innerHTML=''; nextQuestion(); };
+    btns.appendChild(q.optional?skip:document.createElement('span')); btns.appendChild(ok); p.appendChild(btns);
+    ta.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); ok.click(); }});
+    setTimeout(()=>ta.focus(),60);
+  }
+  scrollBottom();
+}
+function showErr(p,msg){ let e=p.querySelector('.err'); if(!e){e=el('div','err');p.appendChild(e);} e.textContent=msg; }
+
+// ======================= ФИНАЛ =======================
+async function finish(){
+  ui.innerHTML=''; progress();
+  const t = typingBubble();
+  out.innerHTML='';
+  let plan=null;
+  if(useApi && token()){
+    try{
+      const d = await askDeepSeek([
+        {role:'system',content:'Ты — SMM-стратег DeepSeek. На основе брифинга составь стратегию продвижения для соцсетей. Ответь строго JSON-объектом с полями: summary (строка), positioning (строка), audience (строка), goal (строка), pillars (массив {t,d} из 5 штук), platforms (массив {key,name,fmt:массив строк,per}), firstPosts (массив {platform,title,idea,cta}), schedule (строка), next (строка). Пиши на русском, без markdown.'},
+        {role:'user',content:JSON.stringify(ans)}
+      ], true);
+      plan = JSON.parse(d);
+    }catch(e){ console.warn(e); }
+  }
+  if(!plan) plan = demoPlan(ans);
+  t.remove();
+  botBubble(plan.summary);
+  renderBrief(plan);
+  bar.style.width='100%';
+}
+
+function renderBrief(plan){
+  const wrap = el('div','brief');
+  wrap.innerHTML = `
+    <h2>Брифинг и стратегия</h2>
+    <p class="lead">${esc(plan.summary)}</p>
+    <h3>Позиционирование</h3>
+    <p>${esc(plan.positioning)}</p>
+    <h3>Портрет аудитории</h3>
+    <p>${esc(plan.audience)}</p>
+    <h3>Контент-столпы</h3>
+    <ul>${plan.pillars.map(p=>`<li><b>${esc(p.t)}</b> — ${esc(p.d)}</li>`).join('')}</ul>
+    <h3>Площадки и форматы</h3>
+    ${plan.platforms.map(p=>`<div style="margin-bottom:10px"><b>${esc(p.name)}</b> <span style="color:var(--mut)">· ${esc(p.per)}</span><ul>${p.fmt.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div>`).join('')}
+    <h3>Первые посты</h3>
+    ${plan.firstPosts.map(p=>`<div style="margin-bottom:10px"><span class="badge">${esc(p.platform)}</span> <b>${esc(p.title)}</b><br>${esc(p.idea)}<br><span style="color:var(--mut)">Призыв: ${esc(p.cta)}</span></div>`).join('')}
+    <h3>Ритм публикаций</h3>
+    <p>${esc(plan.schedule)}</p>
+    <h3>Ответы на вопросы</h3>
+    <div class="kv">${QUESTIONS.filter(q=>ans[q.id]!=null&&ans[q.id]!=='').map(q=>{
+      const v=ans[q.id];
+      const txt = Array.isArray(v)? v.map(x=>q.options?.find(o=>o.v===x)?.l||x).join(', ') : (q.options?.find(o=>o.v===v)?.l||v);
+      return `<span>${esc(q.label)}</span><span>${esc(txt)}</span>`;
+    }).join('')}</div>
+    <div class="btns"><button class="btn" id="restart">Пройти заново</button></div>
+  `;
+  out.appendChild(wrap);
+  wrap.querySelector('#restart').onclick=()=>{ idx=0; out.innerHTML=''; chat.innerHTML=''; for(const k in ans) delete ans[k]; progress(); nextQuestion(); };
+  scrollBottom();
+}
+
+// ======================= СТАРТ =======================
+function start(){
+  progress();
+  ui.innerHTML='';
+  const p = el('div','panel');
+  p.innerHTML = `<div class="hint" style="margin:0 0 10px">Хотите живые вопросы от DeepSeek? Вставьте API-ключ DeepSeek — он хранится только в этом браузере. Без ключа диалог работает в демо-режиме.</div>
+    <div class="row"><input type="text" id="key" placeholder="sk-..." value="${esc(localStorage.getItem('smm_key')||'')}"><button class="btn pri" id="go">Начать</button></div>`;
+  ui.appendChild(p);
+  p.querySelector('#go').onclick=async()=>{
+    const k = p.querySelector('#key').value.trim();
+    if(k){ localStorage.setItem('smm_key',k); }
+    const mode = document.getElementById('mode');
+    if(token()){ mode.textContent='DeepSeek · живой режим'; mode.classList.add('real'); }
+    p.remove();
+    const m = typingBubble();
+    let hello = QUESTIONS[0].q;
+    if(useApi && token()){
+      try{
+        hello = await askDeepSeek([
+          {role:'system',content:'Ты — DeepSeek, дружелюбный SMM-стратег. Поздоровайся в одном коротком предложении и задай первый вопрос брифинга. Только текст, без списков.'},
+          {role:'user',content:`Начни диалог. Первый вопрос: «${QUESTIONS[0].q}»`}
+        ]);
+      }catch(e){ console.warn('DeepSeek недоступен, демо-режим', e); useApi=false; mode.textContent='демо · DeepSeek недоступен'; mode.classList.remove('real'); localStorage.removeItem('smm_key'); }
+    }
+    m.remove();
+    botBubble(hello);
+    const p2 = el('div','panel'); ui.appendChild(p2);
+    renderPanel(QUESTIONS[0], p2, hello);
+  };
+}
+start();
+</script>
+</body>
+</html>
