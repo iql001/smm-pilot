@@ -42,6 +42,23 @@ window.SMM_CONFIG = {
 ИИ-отбора. Альтернатива для продакшена — свой прокси: впишите его адрес в `deepseekBase`,
 а ключ держите на сервере. В текстах лендинга сервис и ИИ не упоминаются.
 
+## Прокси DeepSeek на Cloudflare Workers (чтобы ключ был на сервере)
+
+В папке [`cloudflare-worker/`](./cloudflare-worker/) лежит готовый воркер `worker.js` и
+инструкция. Он прячет ключ в секрете `DEEPSEEK_API_KEY`, принимает `POST /chat/completions`
+и пересылает запрос в DeepSeek, добавляя ключ. Ограничения: модели `deepseek-flash` /
+`deepseek-v4-pro`, `max_tokens` ≤ 24000, тело ≤ 4 МБ, 30 запросов за 15 минут с IP,
+CORS только для `https://iql001.github.io`.
+
+Подключение в приложении:
+
+- для всех посетителей — вписать адрес воркера в `window.SMM_CONFIG.deepseekProxy` в
+  `index.html` и сделать `git push`;
+- для себя — ⚙ → «URL прокси (Cloudflare Worker)».
+
+Если указан прокси, ключ DeepSeek пользователю не нужен (`aiReady()` истинен без ключа);
+если нет — работает ключ из настроек или демо-режим.
+
 ## Палитры и эффекты
 
 16 палитр (8 тёмных и 8 светлых), у каждой свой характер и погодный эффект на canvas:
@@ -282,6 +299,7 @@ VK API и Instagram Graph API. На реальных аккаунтах API не
   `desktop-gallery.png`, `telegram-design.png`, `telegram-channel.png`, `instagram.png`,
   `editor.png`, `mobile-hero.png`.
 - `questions.md` — вопросы и что происходит после.
+- `cloudflare-worker/worker.js`, `cloudflare-worker/README.md` — прокси DeepSeek для Cloudflare Workers.
 - `tools/fetch_media.mjs` — отдельный CLI-сборщик фото (Openverse + Pexels).
 - `preview.html` — самая первая версия (только чат-опрос и план), оставлена для истории.
 
