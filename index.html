@@ -970,10 +970,11 @@
    Без ключа приложение работает на демо-текстах, фото всё равно подбираются.
    ========================================================================= */
 window.SMM_CONFIG = window.SMM_CONFIG || {
-  deepseekKey: '',                         // ключ НЕ вшиваем в публичный код — он вводится в настройках (⚙) и хранится в браузере. Для сервера-прокси укажите deepseekBase.
-  deepseekBase: 'https://api.deepseek.com', // ← или адрес вашего прокси
+  deepseekKey: '',                          // ключ НЕ вшиваем в публичный код — он вводится в настройках (⚙) или хранится на сервере-прокси
+  deepseekProxy: '',                        // ← URL прокси (Cloudflare Worker), например https://smm-pilot-ai.xxx.workers.dev — тогда ключ пользователю не нужен
+  deepseekBase: 'https://api.deepseek.com', // ← или свой прокси, совместимый с OpenAI API
   deepseekModel: 'deepseek-flash',
-  reasoningEffort: 'high'                  // уровень мышления: low / high / max
+  reasoningEffort: 'high'                   // уровень мышления: low / high / max
 };
 
 const EMBED = window.SMM_CONFIG;
@@ -989,12 +990,20 @@ const API_KEY = 'smm_api_cfg_v1';
 const apiCfg = Object.assign({ tgToken:'', tgChannel:'', vkToken:'', vkGroup:'', igToken:'', igUserId:'' }, store.json(API_KEY, {}));
 const saveApiCfg = ()=> store.set(API_KEY, JSON.stringify(apiCfg));
 const AI_KEY = 'smm_ai_cfg_v1';
-const aiCfg = Object.assign({ key:'', model:'' }, store.json(AI_KEY, {}));
+const aiCfg = Object.assign({ key:'', model:'', proxyUrl:'' }, store.json(AI_KEY, {}));
 const saveAiCfg = ()=> store.set(AI_KEY, JSON.stringify(aiCfg));
 const aiKey = ()=> EMBED.deepseekKey || aiCfg.key || '';
 const aiModel = ()=> aiCfg.model || EMBED.deepseekModel || 'deepseek-flash';
-const aiBase = ()=> (EMBED.deepseekBase || 'https://api.deepseek.com').replace(/\/+$/,'');
-const aiReady = ()=> !!aiKey();
+const aiProxy = ()=> String(aiCfg.proxyUrl || EMBED.deepseekProxy || '').trim().replace(/\/+$/,'');
+const aiBaseIsProxy = ()=> !!aiProxy() || !!(EMBED.deepseekBase && !/api\.deepseek\.com/i.test(EMBED.deepseekBase));
+const aiBase = ()=> aiProxy() || (EMBED.deepseekBase || 'https://api.deepseek.com').replace(/\/+$/,'');
+const aiReady = ()=> !!(aiKey() || aiBaseIsProxy());
+function aiHeaders(){
+  const h = { 'Content-Type':'application/json' };
+  const k = aiKey();
+  if(k) h.Authorization = 'Bearer ' + k;
+  return h;
+}
 
 // ======================= ВОПРОСЫ =======================
 const QUESTIONS = [
@@ -1340,7 +1349,7 @@ async function askDeepSeek(messages, {json=true, maxTokens=12000, effort=null}={
   if(json) body.response_format = { type:'json_object' };
   const r = await fetch(base + '/chat/completions', {
     method:'POST',
-    headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+aiKey() },
+    headers: aiHeaders(),
     body: JSON.stringify(body),
   });
   if(!r.ok){
@@ -2051,7 +2060,7 @@ async function askDeepSeekVision(content, {maxTokens=3000, effort='low'}={}){
   if(!aiReady()) throw new Error('Ключ DeepSeek не указан');
   const base = aiBase();
   const body = { model: aiModel(), messages:[{role:'user', content}], reasoning_effort: effort || 'low', thinking:{ type:'enabled' }, max_tokens: maxTokens, stream:false, response_format:{ type:'json_object' } };
-  const r = await fetch(base + '/chat/completions', { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+aiKey() }, body: JSON.stringify(body) });
+  const r = await fetch(base + '/chat/completions', { method:'POST', headers: aiHeaders(), body: JSON.stringify(body) });
   if(!r.ok){ let msg=''; try{ msg=(await r.text()).slice(0,300); }catch(e){} throw new Error('DeepSeek Vision '+r.status+' '+msg); }
   const d = await r.json();
   return d.choices?.[0]?.message?.content || '';
@@ -3704,8 +3713,10 @@ function openSettings(section, hint){
       ${hint?`<div class="modal-hint">${esc(hint)}</div>`:''}
       <div class="set-sec">
         <div class="set-title">DeepSeek — тексты, стратегия и отбор фото</div>
-        <p>На публичном сайте ключ не хранится в коде: впишите свой ключ DeepSeek — он останется только в этом браузере. Без ключа приложение работает в демо-режиме (тексты по шаблонам, фото из Wikimedia Commons без ИИ-отбора).</p>
-        <label>API-ключ DeepSeek</label>
+        <p>Если указан URL прокси (Cloudflare Worker), ключ вводить не нужно: запросы идут через него, а ключ хранится на сервере. Без прокси впишите свой ключ DeepSeek — он останется только в этом браузере. Без ключа и прокси приложение работает в демо-режиме (тексты по шаблонам, фото из Wikimedia Commons без ИИ-отбора).</p>
+        <label>URL прокси (Cloudflare Worker) — необязательно</label>
+        <input type="text" id="setDeepProxy" placeholder="https://smm-pilot-ai.xxx.workers.dev" value="${esc(aiCfg.proxyUrl||EMBED.deepseekProxy||'')}" autocomplete="off">
+        <label>API-ключ DeepSeek (если нет прокси)</label>
         <input type="password" id="setDeepKey" placeholder="sk-…" value="${esc(aiCfg.key||'')}" autocomplete="off">
         <label>Модель</label>
         <select id="setDeepModel" style="width:100%;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:#fff;font-size:15px;color:var(--ink)">
@@ -3741,6 +3752,7 @@ function openSettings(section, hint){
       <div class="modal-actions"><button class="btn btn-line" id="modalCancel" data-mc>Отмена</button><button class="btn btn-acc" id="modalSave">Сохранить</button></div>
     </div>`);
   m.querySelector('#modalSave').onclick = ()=>{
+    aiCfg.proxyUrl = m.querySelector('#setDeepProxy').value.trim();
     aiCfg.key = m.querySelector('#setDeepKey').value.trim();
     aiCfg.model = m.querySelector('#setDeepModel').value;
     saveAiCfg();
